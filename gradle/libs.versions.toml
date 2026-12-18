@@ -6,7 +6,7 @@ lombok = "1.18.46"
 jspecify = "1.0.0"
 junit = "5.11.4"
 acf = "0.5.1-SNAPSHOT"
-shadow = "9.0.0"
+shadow = "9.6.1"
 plugin-yml = "0.6.0"
 run-paper = "2.3.0"
 
