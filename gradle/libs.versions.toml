@@ -1,6 +1,6 @@
 [versions]
 paper = "1.21.8-R0.1-SNAPSHOT"
-rebar = "0.46.1-26.3"
+rebar = "0.47.0-26.3"
 commons-math3 = "3.6.1"
 lombok = "1.18.46"
 jspecify = "1.0.1"
