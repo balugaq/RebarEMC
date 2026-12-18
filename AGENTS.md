@@ -27,23 +27,26 @@
 | --- | --- |
 | `com.balugaq.rebaremc.implementation.RebarEMCPlugin` | 主类：`onEnable()` 初始化各 Manager（先 `registerWithRebar()`）、`reload()` = `onDisable()+onEnable()`、`onDisable()` 逆序 `shutdown()`、`getDefaultLanguage()` 返回 `zh_CN` |
 | `com.balugaq.rebaremc.core.managers.IManager` | Manager 生命周期契约：`setup()` / `shutdown()` |
-| `core.managers.EmcGraphManager` | 持有 EMC 图并提供 `getEmc(ItemStack): long` / `hasEmc` / `getEmcMap`；`map()` 跑完整流水线：`SimpleGraphMapper(HiddenBigFractionArithmetic)` + `LongToBigFractionCollector` + `BigFractionToLongGenerator`，依次跑启用的 mapper（CustomEMC → Crafting），结果只保留 `ItemStackKey` 且值 >0 |
-| `core.managers.ConfigManager` | 加载 `config.yml` 到字段（`debug`、`enableDisplay`、`enableCraftingMapper`、`enableCustomEmcMapper`、`customEmc`）；`loadConfig()` 独立读配置，`reload()` = `reloadConfig()+loadConfig()` |
+| `core.managers.EmcGraphManager` | 持有 EMC 图并提供 `getEmc(ItemStack): long` / `hasEmc` / `getEmcMap` / `getDiagnostics`；`map()` 跑完整流水线：`SimpleGraphMapper(HiddenBigFractionArithmetic)` + `LongToBigFractionCollector` + `BigFractionToLongGenerator`，依次跑启用的 mapper（Baseline → Crafting → CustomEMC），结果只保留 `ItemStackKey` 且值 >0，并生成诊断快照 `EmcDiagnostics` |
+| `core.managers.ConfigManager` | 加载 `config.yml` 到字段（`debug`、`enableDisplay`、`enableBaselineMapper`、`enableCraftingMapper`、`enableCustomEmcMapper`、`customEmc`）；`loadConfig()` 独立读配置，`reload()` = `reloadConfig()+loadConfig()` |
 | `core.managers.CommandManager` | ACF `PaperCommandManager` 注册/反注册（`shutdown()` 调 `unregisterCommands()` 防 reload 残留重复命令） |
 | `core.managers.DisplayManager` | 只 `clone()` 物品并在副本上追加 EMC Lore；发包拦截替换（不改真实物品）留待阶段 7 接入 |
-| `core.commands.RebarEMCCommands` | ACF 注解命令：`/rebaremc`（别名 `/remc`）、`/remc reload`（权限 `rebaremc.reload`） |
+| `core.commands.RebarEMCCommands` | ACF 注解命令：`/rebaremc`（别名 `/remc`）、`/remc reload`（权限 `rebaremc.reload`）、`/remc diagnose [unmapped\|skipped]`（权限 `rebaremc.diagnose`） |
 | `utils.Debug` | 日志封装：`info` / `warning` / `severe`（含 `severe(Throwable)`）/ `debug`（用 `info` 实现且受 `debug` 开关控制）；logger 自带插件名前缀，不再手写 prefix |
 | `utils.Messages` | 多语言入口：翻译 key 常量（前缀 `rebaremc.message.`）、`translatable(...)`（RebarArgument + Component.translatable）、`render(locale, ...)`（`GlobalTranslator.render` 立即渲染） |
+| `utils.Materials` | 物品键与物品标签解析：`resolve(String)` 支持 `minecraft:id` / Bukkit 枚举名，`resolveItemTag(String)` 通过 `Bukkit.getTag(Tag.REGISTRY_ITEMS, ...)` 展开物品标签（接受 `#` 前缀） |
 
 | `core.stack.EmcStack` / `ItemStackKey` / `FakeEmcStack` | EMC 图节点：`ItemStackKey`=Material+数据组件指纹（无组件按 Material 缓存，数量归一为 1）；`FakeEmcStack`=配方多选一候选集合的虚拟节点 |
 | `core.arithmetic.*` | 移植自 ProjectE（MIT 头）：`IValueArithmetic`、`FullBigFractionArithmetic`、`HiddenBigFractionArithmetic`（[0,1) 保留分数，>=1 截断） |
 | `core.collector.*` | 移植自 ProjectE（MIT 头）：`IMappingCollector`、`AbstractMappingCollector`、`MappingCollector`（Conversion 边存储）、`SimpleGraphMapper`（迭代松弛+取最小值+反刷归零）、`LongToBigFractionCollector` |
 | `core.generator.BigFractionToLongGenerator` | 移植自 ProjectE（MIT 头）：对内 BigFraction → 对外 long（向零截断，丢弃 ≤0/溢出） |
 | `core.mappers.IEmcMapper` | 映射器接口：`getName()` / `addMappings(IMappingCollector<EmcStack, Long>)` |
-| `core.mappers.CustomEmcMapper` | config `custom-emc` → `setValueBefore`（原子锚点）；键解析走 `Registry.MATERIAL` / `Material.matchMaterial` |
-| `core.mappers.CraftingMapper` | 扫描 `Bukkit.recipeIterator()`：合成(Shaped/Shapeless)/Cooking(熔炼/高炉/烟熏/营火)/切石/锻造(SmithingTransform) → `addConversion`；多选一候选建 `FakeEmcStack` 取最小；容器回收的 `getCraftingRemainingItem()` 以 -1 计入成本 |
+| `core.mappers.BaselineEmcMapper` | 读取打包资源 `emc/vanilla-baseline.yml`（数据提取自 ProjectE 官方锚点，MIT 声明在资源头部）→ `setValueBefore`；先展开 `tags` 再应用 `items`（显式条目优先），未知物品/标签记入诊断 |
+| `core.mappers.CustomEmcMapper` | config `custom-emc` → `setValueBefore`（最后运行，可覆盖基线）；键支持物品键与 `#物品标签`，解析走 `utils.Materials` |
+| `core.mappers.CraftingMapper` | 扫描 `Bukkit.recipeIterator()`：合成(Shaped/Shapeless)/Cooking(熔炼/高炉/烟熏/营火)/切石/锻造(SmithingTransform) → `addConversion`；多选一候选建 `FakeEmcStack` 取最小；容器回收的 `getCraftingRemainingItem()` 以 -1 计入成本；记录跳过/未支持配方明细 |
+| `core.diagnostics.EmcDiagnostics` | 单次映射的诊断快照：物品覆盖率与无 EMC 物品清单、基线锚点统计与未知项、配方 mapped/skipped/unhandled 计数与明细、耗时 |
 
-> 规划中但尚未建类：`core.diagnostics`（覆盖率/孤岛诊断）、`api`、`integration` —— 设计见 `docs/architecture/emc-model.md` 与 `docs/architecture/tech-stack.md`。
+> 规划中但尚未建类：`api`、`integration` —— 设计见 `docs/architecture/emc-model.md` 与 `docs/architecture/tech-stack.md`。
 
 ---
 

@@ -8,3 +8,13 @@ message:
     header: "<gold>EMC <gray>- %item%"
     value: "<yellow>EMC: <white>%value%"
     none: "<gray>无 EMC 值"
+  diagnose:
+    unavailable: "<red>当前没有可用的诊断结果"
+    header: "<gold>RebarEMC 诊断 <gray>(%duration% ms)"
+    items: "<yellow>物品覆盖: <white>%mapped%<gray>/<white>%total% <gray>(%percent%)，无 EMC: <white>%unmapped%"
+    baseline: "<yellow>基线锚点: <white>%items% <gray>条物品 + <white>%tags%<gray> 个标签（展开 <white>%expanded%<gray> 项）；未知物品 <white>%unknown_items%<gray>、未知标签 <white>%unknown_tags%"
+    recipes: "<yellow>配方: 已映射 <white>%mapped%<gray>，跳过 <white>%skipped%<gray>，未支持 <white>%unhandled%"
+    unmapped-header: "<gray>无 EMC 物品（前 %shown% / 共 %total%）:"
+    skipped-header: "<gray>跳过的配方（前 %shown% / 共 %total%）:"
+    entry: "<gray>  - <white>%entry%"
+    unknown-topic: "<red>未知诊断主题: %topic%<gray>，可用: unmapped, skipped"

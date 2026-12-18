@@ -1,0 +1,265 @@
+# Vanilla atomic EMC baseline for RebarEMC
+#
+# Extracted from ProjectE (https://github.com/sinkillerj/ProjectE), branch mc1.21.1:
+#   src/datagen/generated/data/projecte/pe_custom_conversions/defaults.json
+#   src/datagen/generated/data/projecte/pe_custom_conversions/metals.json
+# (the "values.before" anchors only). ProjectE is distributed under the MIT License:
+#
+# MIT License
+#
+# Copyright (c) 2020 Sin Tachikawa
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+# SOFTWARE.
+#
+# Format:
+#   tags:  vanilla item tags (namespace:id), expanded at runtime through Bukkit item tags
+#   items: single item ids (namespace:id) -> EMC
+#
+# Extraction notes:
+#   - ProjectE anchors that are not plain items are omitted: fluid `minecraft:water` = free,
+#     fake `@single_emc` = 1, and component-specific entries (goat_horn instruments).
+#   - ProjectE sets values on NeoForge common `c:` tags, which do not exist on Paper; they were
+#     translated to the vanilla items they contain:
+#       c:crops/beetroot -> minecraft:beetroot
+#       c:crops/carrot -> minecraft:carrot
+#       c:crops/nether_wart -> minecraft:nether_wart
+#       c:crops/potato -> minecraft:potato
+#       c:crops/wheat -> minecraft:wheat
+#       c:dusts/glowstone -> minecraft:glowstone_dust
+#       c:dusts/redstone -> minecraft:redstone
+#       c:gems/amethyst -> minecraft:amethyst_shard
+#       c:gems/diamond -> minecraft:diamond
+#       c:gems/emerald -> minecraft:emerald
+#       c:gems/quartz -> minecraft:quartz
+#       c:ingots/iron -> minecraft:iron_ingot
+#       c:nether_stars -> minecraft:nether_star
+#       c:pumpkins/normal -> minecraft:pumpkin
+#       c:rods/blaze -> minecraft:blaze_rod
+#       c:rods/breeze -> minecraft:breeze_rod
+#       c:rods/wooden -> minecraft:stick
+#       c:seeds/beetroot -> minecraft:beetroot_seeds
+#       c:seeds/wheat -> minecraft:wheat_seeds
+#   - Common tags with no vanilla items were dropped: c:ingots/uranium, c:gems/ruby, c:gems/sapphire, c:gems/peridot
+#   - ProjectE item tags and explicit items are kept as-is; at runtime tags are applied first,
+#     then items, then config `custom-emc` (so explicit/config values win over tags).
+
+tags:
+  "minecraft:creeper_drop_music_discs": 2048
+  "minecraft:decorated_pot_sherds": 216
+  "minecraft:leaves": 1
+  "minecraft:logs": 32
+  "minecraft:planks": 8
+  "minecraft:saplings": 32
+  "minecraft:small_flowers": 16
+  "minecraft:tall_flowers": 32
+  "minecraft:wool": 48
+
+items:
+  minecraft:amethyst_shard: 32
+  minecraft:andesite: 16
+  minecraft:apple: 128
+  minecraft:armadillo_scute: 48
+  minecraft:bamboo: 32
+  minecraft:basalt: 4
+  minecraft:beef: 64
+  minecraft:beetroot: 64
+  minecraft:beetroot_seeds: 16
+  minecraft:big_dripleaf: 32
+  minecraft:blackstone: 4
+  minecraft:blaze_rod: 1536
+  minecraft:bolt_armor_trim_smithing_template: 10176
+  minecraft:bone: 144
+  minecraft:brain_coral: 16
+  minecraft:brain_coral_block: 64
+  minecraft:brain_coral_fan: 16
+  minecraft:breeze_rod: 2304
+  minecraft:brown_mushroom: 32
+  minecraft:bubble_coral: 16
+  minecraft:bubble_coral_block: 64
+  minecraft:bubble_coral_fan: 16
+  minecraft:cactus: 8
+  minecraft:calcite: 32
+  minecraft:carrot: 64
+  minecraft:chicken: 64
+  minecraft:chorus_flower: 96
+  minecraft:chorus_fruit: 192
+  minecraft:chorus_plant: 64
+  minecraft:clay_ball: 16
+  minecraft:coal: 128
+  minecraft:coast_armor_trim_smithing_template: 12271
+  minecraft:cobbled_deepslate: 2
+  minecraft:cobblestone: 1
+  minecraft:cobweb: 12
+  minecraft:cocoa_beans: 64
+  minecraft:cod: 64
+  minecraft:creeper_head: 256
+  minecraft:crimson_fungus: 32
+  minecraft:crimson_roots: 1
+  minecraft:crying_obsidian: 768
+  minecraft:dead_brain_coral: 1
+  minecraft:dead_brain_coral_block: 4
+  minecraft:dead_brain_coral_fan: 1
+  minecraft:dead_bubble_coral: 1
+  minecraft:dead_bubble_coral_block: 4
+  minecraft:dead_bubble_coral_fan: 1
+  minecraft:dead_bush: 1
+  minecraft:dead_fire_coral: 1
+  minecraft:dead_fire_coral_block: 4
+  minecraft:dead_fire_coral_fan: 1
+  minecraft:dead_horn_coral: 1
+  minecraft:dead_horn_coral_block: 4
+  minecraft:dead_horn_coral_fan: 1
+  minecraft:dead_tube_coral: 1
+  minecraft:dead_tube_coral_block: 4
+  minecraft:dead_tube_coral_fan: 1
+  minecraft:diamond: 8192
+  minecraft:diorite: 16
+  minecraft:dirt: 1
+  minecraft:disc_fragment_5: 192
+  minecraft:dragon_egg: 262144
+  minecraft:dune_armor_trim_smithing_template: 53898
+  minecraft:echo_shard: 192
+  minecraft:egg: 32
+  minecraft:emerald: 16384
+  minecraft:end_stone: 1
+  minecraft:ender_pearl: 1024
+  minecraft:eye_armor_trim_smithing_template: 23017
+  minecraft:feather: 48
+  minecraft:fern: 1
+  minecraft:filled_map: 1472
+  minecraft:fire_coral: 16
+  minecraft:fire_coral_block: 64
+  minecraft:fire_coral_fan: 16
+  minecraft:flint: 4
+  minecraft:flow_armor_trim_smithing_template: 30528
+  minecraft:flow_banner_pattern: 20480
+  minecraft:ghast_tear: 4096
+  minecraft:glow_berries: 16
+  minecraft:glow_lichen: 8
+  minecraft:glowstone_dust: 384
+  minecraft:granite: 16
+  minecraft:gravel: 4
+  minecraft:gunpowder: 192
+  minecraft:guster_banner_pattern: 12224
+  minecraft:heart_of_the_sea: 32768
+  minecraft:heavy_core: 40960
+  minecraft:honey_bottle: 48
+  minecraft:horn_coral: 16
+  minecraft:horn_coral_block: 64
+  minecraft:horn_coral_fan: 16
+  minecraft:host_armor_trim_smithing_template: 10176
+  minecraft:ice: 1
+  minecraft:ink_sac: 16
+  minecraft:iron_ingot: 256
+  minecraft:kelp: 1
+  minecraft:lapis_lazuli: 864
+  minecraft:large_fern: 1
+  minecraft:lily_pad: 16
+  minecraft:magma_block: 128
+  minecraft:mangrove_roots: 4
+  minecraft:melon_slice: 16
+  minecraft:moss_block: 12
+  minecraft:music_disc_creator: 40960
+  minecraft:music_disc_creator_music_box: 8192
+  minecraft:music_disc_otherside: 6144
+  minecraft:music_disc_pigstep: 8192
+  minecraft:music_disc_precipice: 12224
+  minecraft:music_disc_relic: 10176
+  minecraft:mutton: 64
+  minecraft:name_tag: 192
+  minecraft:nautilus_shell: 1024
+  minecraft:nether_sprouts: 1
+  minecraft:nether_star: 139264
+  minecraft:nether_wart: 24
+  minecraft:netherite_scrap: 12288
+  minecraft:netherite_upgrade_smithing_template: 7497
+  minecraft:netherrack: 1
+  minecraft:obsidian: 64
+  minecraft:phantom_membrane: 192
+  minecraft:piglin_banner_pattern: 512
+  minecraft:piglin_head: 256
+  minecraft:pink_petals: 4
+  minecraft:pointed_dripstone: 16
+  minecraft:poisonous_potato: 64
+  minecraft:porkchop: 64
+  minecraft:potato: 64
+  minecraft:prismarine_crystals: 512
+  minecraft:prismarine_shard: 256
+  minecraft:pufferfish: 64
+  minecraft:pumpkin: 144
+  minecraft:quartz: 256
+  minecraft:rabbit: 64
+  minecraft:rabbit_foot: 128
+  minecraft:rabbit_hide: 16
+  minecraft:raiser_armor_trim_smithing_template: 10176
+  minecraft:red_mushroom: 32
+  minecraft:red_sand: 1
+  minecraft:redstone: 64
+  minecraft:rib_armor_trim_smithing_template: 10310
+  minecraft:rotten_flesh: 32
+  minecraft:saddle: 192
+  minecraft:salmon: 64
+  minecraft:sand: 1
+  minecraft:sculk_catalyst: 8040
+  minecraft:sculk_vein: 4
+  minecraft:sea_pickle: 16
+  minecraft:seagrass: 1
+  minecraft:sentry_armor_trim_smithing_template: 57345
+  minecraft:shaper_armor_trim_smithing_template: 10176
+  minecraft:short_grass: 1
+  minecraft:shulker_shell: 2048
+  minecraft:silence_armor_trim_smithing_template: 39465
+  minecraft:skeleton_skull: 256
+  minecraft:slime_ball: 32
+  minecraft:small_dripleaf: 24
+  minecraft:sniffer_egg: 2048
+  minecraft:snout_armor_trim_smithing_template: 7533
+  minecraft:snow: 1
+  minecraft:snowball: 1
+  minecraft:soul_sand: 49
+  minecraft:spider_eye: 128
+  minecraft:spire_armor_trim_smithing_template: 18588
+  minecraft:sponge: 128
+  minecraft:spore_blossom: 64
+  minecraft:stick: 4
+  minecraft:string: 12
+  minecraft:sugar_cane: 32
+  minecraft:sweet_berries: 16
+  minecraft:tall_grass: 1
+  minecraft:tide_armor_trim_smithing_template: 22116
+  minecraft:trident: 16398
+  minecraft:tropical_fish: 64
+  minecraft:tube_coral: 16
+  minecraft:tube_coral_block: 64
+  minecraft:tube_coral_fan: 16
+  minecraft:tuff: 4
+  minecraft:turtle_egg: 192
+  minecraft:turtle_scute: 96
+  minecraft:twisting_vines: 8
+  minecraft:vex_armor_trim_smithing_template: 51917
+  minecraft:vine: 8
+  minecraft:ward_armor_trim_smithing_template: 19677
+  minecraft:warped_fungus: 32
+  minecraft:warped_roots: 1
+  minecraft:wayfinder_armor_trim_smithing_template: 10176
+  minecraft:weeping_vines: 8
+  minecraft:wheat: 24
+  minecraft:wheat_seeds: 16
+  minecraft:wild_armor_trim_smithing_template: 42641
+  minecraft:zombie_head: 256

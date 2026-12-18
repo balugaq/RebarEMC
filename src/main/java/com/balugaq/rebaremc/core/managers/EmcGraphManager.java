@@ -19,7 +19,9 @@ import com.balugaq.rebaremc.core.arithmetic.HiddenBigFractionArithmetic;
 import com.balugaq.rebaremc.core.arithmetic.IValueArithmetic;
 import com.balugaq.rebaremc.core.collector.LongToBigFractionCollector;
 import com.balugaq.rebaremc.core.collector.SimpleGraphMapper;
+import com.balugaq.rebaremc.core.diagnostics.EmcDiagnostics;
 import com.balugaq.rebaremc.core.generator.BigFractionToLongGenerator;
+import com.balugaq.rebaremc.core.mappers.BaselineEmcMapper;
 import com.balugaq.rebaremc.core.mappers.CraftingMapper;
 import com.balugaq.rebaremc.core.mappers.CustomEmcMapper;
 import com.balugaq.rebaremc.core.mappers.IEmcMapper;
@@ -38,18 +40,22 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 持有 EMC 图并提供查询。流水线：收集器聚合映射 → 图推导 → 截断为 long → 只保留物品节点。
+ * 持有 EMC 图并提供查询。流水线：收集器聚合映射 → 图推导 → 截断为 long → 只保留物品节点；
+ * 每次映射结束生成一份诊断快照供日志与命令查看。
  *
  * @author balugaq
  */
 @NullMarked
 public class EmcGraphManager implements IManager {
     private final RebarEMCPlugin plugin;
+    private final BaselineEmcMapper baselineMapper;
     private final CraftingMapper craftingMapper = new CraftingMapper();
     private Map<ItemStackKey, Long> emcMap = Map.of();
+    private @Nullable EmcDiagnostics diagnostics;
 
     public EmcGraphManager(RebarEMCPlugin plugin) {
         this.plugin = plugin;
+        this.baselineMapper = new BaselineEmcMapper(plugin);
     }
 
     @Override
@@ -60,6 +66,7 @@ public class EmcGraphManager implements IManager {
     @Override
     public void shutdown() {
         emcMap = Map.of();
+        diagnostics = null;
     }
 
     /**
@@ -73,12 +80,19 @@ public class EmcGraphManager implements IManager {
         LongToBigFractionCollector<EmcStack> collector = new LongToBigFractionCollector<>(mapper);
 
         ConfigManager config = plugin.getConfigManager();
+        // 顺序即优先级：基线锚点 < 配方推导（固定值不参与覆盖）< config 自定义值（覆盖基线）
         List<IEmcMapper> mappers = new ArrayList<>();
-        if (config.isEnableCustomEmcMapper()) {
-            mappers.add(new CustomEmcMapper(config.getCustomEmc()));
+        boolean baselineEnabled = config.isEnableBaselineMapper();
+        boolean customEnabled = config.isEnableCustomEmcMapper();
+        boolean craftingEnabled = config.isEnableCraftingMapper();
+        if (baselineEnabled) {
+            mappers.add(baselineMapper);
         }
-        if (config.isEnableCraftingMapper()) {
+        if (craftingEnabled) {
             mappers.add(craftingMapper);
+        }
+        if (customEnabled) {
+            mappers.add(new CustomEmcMapper(config.getCustomEmc()));
         }
         for (IEmcMapper emcMapper : mappers) {
             try {
@@ -98,7 +112,28 @@ public class EmcGraphManager implements IManager {
             }
         }
         emcMap = Map.copyOf(map);
-        Debug.info("EMC mapping finished: " + emcMap.size() + " items in " + (System.currentTimeMillis() - start) + " ms");
+        long duration = System.currentTimeMillis() - start;
+        diagnostics = EmcDiagnostics.collect(
+                emcMap,
+                baselineEnabled ? baselineMapper : null,
+                craftingEnabled ? craftingMapper : null,
+                duration
+        );
+        Debug.info("EMC mapping finished: " + emcMap.size() + " items in " + duration + " ms");
+        Debug.info("EMC diagnostics: " + diagnostics.getMappedMaterials() + "/" + diagnostics.getTotalItemMaterials()
+                + " materials mapped, unmapped=" + diagnostics.getUnmappedItems().size()
+                + ", recipes mapped=" + diagnostics.getMappedRecipes()
+                + ", skipped=" + diagnostics.getSkippedRecipes()
+                + ", unhandled=" + diagnostics.getUnhandledRecipes());
+        if (!diagnostics.getUnmappedItems().isEmpty()) {
+            Debug.debug("Unmapped items (" + diagnostics.getUnmappedItems().size() + "): " + diagnostics.getUnmappedItems());
+        }
+        if (!diagnostics.getSkippedRecipeDetails().isEmpty()) {
+            Debug.debug("Skipped recipes: " + diagnostics.getSkippedRecipeDetails());
+        }
+        if (!diagnostics.getUnhandledRecipeDetails().isEmpty()) {
+            Debug.debug("Unhandled recipes: " + diagnostics.getUnhandledRecipeDetails());
+        }
     }
 
     /**
@@ -129,11 +164,19 @@ public class EmcGraphManager implements IManager {
         return emcMap;
     }
 
+    public @Nullable EmcDiagnostics getDiagnostics() {
+        return diagnostics;
+    }
+
     public int size() {
         return emcMap.size();
     }
 
     public CraftingMapper getCraftingMapper() {
         return craftingMapper;
+    }
+
+    public BaselineEmcMapper getBaselineMapper() {
+        return baselineMapper;
     }
 }

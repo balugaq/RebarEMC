@@ -35,6 +35,7 @@ public class ConfigManager implements IManager {
     private final RebarEMCPlugin plugin;
     private boolean debug;
     private boolean enableDisplay;
+    private boolean enableBaselineMapper;
     private boolean enableCraftingMapper;
     private boolean enableCustomEmcMapper;
     private Map<String, Long> customEmc = new LinkedHashMap<>();
@@ -64,6 +65,7 @@ public class ConfigManager implements IManager {
         FileConfiguration config = plugin.getConfig();
         debug = config.getBoolean("debug", false);
         enableDisplay = config.getBoolean("display.enabled", true);
+        enableBaselineMapper = config.getBoolean("mappers.baseline", true);
         enableCraftingMapper = config.getBoolean("mappers.crafting", true);
         enableCustomEmcMapper = config.getBoolean("mappers.custom-emc", true);
         customEmc = readCustomEmc(config);

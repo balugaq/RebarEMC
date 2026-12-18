@@ -21,6 +21,7 @@ import com.balugaq.rebaremc.core.stack.FakeEmcStack;
 import com.balugaq.rebaremc.core.stack.ItemStackKey;
 import com.balugaq.rebaremc.utils.Debug;
 import org.bukkit.Bukkit;
+import org.bukkit.Keyed;
 import org.bukkit.Material;
 import org.bukkit.inventory.CookingRecipe;
 import org.bukkit.inventory.ItemStack;
@@ -55,6 +56,8 @@ public class CraftingMapper implements IEmcMapper {
 
     // 候选集合相同的虚拟节点共用同一个转换组
     private final Set<String> seenFakeGroups = new HashSet<>();
+    private final List<String> skippedDetails = new ArrayList<>();
+    private final List<String> unhandledDetails = new ArrayList<>();
     private int mappedRecipes;
     private int skippedRecipes;
     private int unhandledRecipes;
@@ -76,54 +79,92 @@ public class CraftingMapper implements IEmcMapper {
         return unhandledRecipes;
     }
 
+    /**
+     * 处理时抛异常的配方明细（配方键 + 异常信息）。
+     */
+    public List<String> getSkippedDetails() {
+        return Collections.unmodifiableList(skippedDetails);
+    }
+
+    /**
+     * 不支持的配方/材料选择明细（配方键 + 原因）。
+     */
+    public List<String> getUnhandledDetails() {
+        return Collections.unmodifiableList(unhandledDetails);
+    }
+
     @Override
     public void addMappings(IMappingCollector<EmcStack, Long> mapper) {
         mappedRecipes = 0;
         skippedRecipes = 0;
         unhandledRecipes = 0;
         seenFakeGroups.clear();
+        skippedDetails.clear();
+        unhandledDetails.clear();
         Iterator<Recipe> iterator = Bukkit.recipeIterator();
         while (iterator.hasNext()) {
             Recipe recipe = iterator.next();
+            String failure;
             try {
-                if (process(recipe, mapper)) {
-                    mappedRecipes++;
-                } else {
-                    unhandledRecipes++;
-                }
+                failure = process(recipe, mapper);
             } catch (Exception e) {
                 skippedRecipes++;
+                skippedDetails.add(describeRecipe(recipe) + ": " + e);
                 Debug.warning("Failed to map recipe " + recipe + ": " + e);
+                continue;
+            }
+            if (failure == null) {
+                mappedRecipes++;
+            } else {
+                unhandledRecipes++;
+                unhandledDetails.add(describeRecipe(recipe) + ": " + failure);
             }
         }
         Debug.info("CraftingMapper: mapped=" + mappedRecipes + ", skipped=" + skippedRecipes + ", unhandled=" + unhandledRecipes);
     }
 
-    private boolean process(Recipe recipe, IMappingCollector<EmcStack, Long> mapper) {
+    /**
+     * 翻译一条配方；成功返回 null，跳过则返回原因。
+     */
+    private @Nullable String process(Recipe recipe, IMappingCollector<EmcStack, Long> mapper) {
         ItemStack result = recipe.getResult();
         if (result == null || result.isEmpty()) {
-            return false;
+            return "empty result";
         }
         ItemStackKey output = ItemStackKey.of(result);
         if (output == null) {
-            return false;
+            return "unresolvable result";
         }
         int outnumber = result.getAmount();
         if (outnumber <= 0) {
-            return false;
+            return "invalid result amount";
         }
         List<RecipeChoice> choices = collectChoices(recipe);
         if (choices == null) {
-            return false;
+            return "unsupported recipe type " + recipe.getClass().getSimpleName();
         }
         Map<EmcStack, Integer> ingredients = new LinkedHashMap<>();
         for (RecipeChoice choice : choices) {
+            if (choice == null) {
+                return "empty ingredient choice";
+            }
             if (!addChoice(choice, ingredients, mapper)) {
-                return false;
+                return "unsupported ingredient choice " + choice.getClass().getSimpleName();
             }
         }
         mapper.addConversion(outnumber, output, ingredients);
-        return true;
+        return null;
+    }
+
+    private static String describeRecipe(Recipe recipe) {
+        try {
+            if (recipe instanceof Keyed keyed) {
+                return keyed.getKey().toString();
+            }
+        } catch (Exception ignored) {
+            // 某些插件配方在 getKey() 时抛异常，退回类名即可
+        }
+        return recipe.getClass().getSimpleName();
     }
 
     /**

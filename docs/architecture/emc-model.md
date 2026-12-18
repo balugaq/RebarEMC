@@ -102,7 +102,7 @@ PE 没有显式 Tarjan/拓扑排序——环路由「取最小值 + 单调递减
 
 | 层 | PE API | 语义 | RebarEMC 对应 |
 | --- | --- | --- | --- |
-| 原子/配置值 | `setValueBefore(item, value)` | 推导前注入，`OVERWRITE_FIXED_VALUES=false` 时不可被推导覆盖 | 内置基线表 + config 覆盖值 |
+| 原子/配置值 | `setValueBefore(item, value)` | 推导前注入，`OVERWRITE_FIXED_VALUES=false` 时不可被推导覆盖 | 内置基线表（`emc/vanilla-baseline.yml`）+ config `custom-emc` 覆盖值 |
 | 推导值 | `addConversion(...)` → `generateValues()` | 迭代松弛产生 | 图推导产生 |
 | 最终覆盖 | `setValueAfter(item, value)` | 推导结束后强制写入 | config `override`（最终兜底） |
 | 强制转换 | `setValueFromConversion` | 覆盖该物品所有其他转换（如配方替换） | 第二版 |
@@ -143,3 +143,42 @@ PE 的安全不是单点配置，而是三道机制叠加：
 - ❌ `customConversions/*` 数据包 JSON（第二版，先做 config）
 - ❌ 对外 API（阶段 8）
 - ✅ 内置原子基线（对齐 PE 官方值）+ config 覆盖 + 原版/Rebar 配方映射 + 迭代推导 + 反刷 + 诊断输出
+
+## 10. 数据体系（阶段 6 落地）
+
+### 10.1 原子基线表（`emc/vanilla-baseline.yml`）
+
+- **来源**：ProjectE `mc1.21.1` 两个数据文件里的 `values.before` 锚点
+  （`data/projecte/pe_custom_conversions/defaults.json` 209 条、`metals.json` 6 条）。
+  资源文件头保留 ProjectE 的 MIT 版权声明（Copyright (c) 2020 Sin Tachikawa）；加载器 `BaselineEmcMapper` 是自研 GPL 代码。
+- **口径**（提取时做的取舍，全部写在资源文件头）：
+  - 只取普通物品锚点（213 条 item）；非物品锚点剔除：流体 `minecraft:water` = free、虚拟节点 `@single_emc` = 1；
+  - 带数据组件的条目剔除（`goat_horn` 的 8 个 instrument 变体，第一版不支持组件级基线）；
+  - ProjectE 用 NeoForge 通用标签（`c:ingots/iron` 等）锚定物品，Paper 没有 `c:` 标签 → 提取时翻译成对应原版物品
+    （如 `c:gems/diamond → minecraft:diamond`，19 条标签映射见资源文件头）；无原版物品的 `c:` 标签丢弃（`c:ingots/uranium`、`c:gems/ruby|sapphire|peridot`）。
+  - 结果：**192 条物品锚点 + 9 个原版物品标签**（`small_flowers`、`logs`、`planks`、`wool` 等），全部物品 id 已核对存在于 paper-api 26.3 的 `Material`。
+- **运行期**：`BaselineEmcMapper` 用 `YamlConfiguration` 读资源；`tags` 通过 `Bukkit.getTag(Tag.REGISTRY_ITEMS, key, Material.class)` 展开（天然跟随当前 MC 版本的标签内容），先 `tags` 后 `items`，显式条目优先；未知物品/标签不报错，计入诊断。
+- **优先级**（同一次 `setValueBefore` 后写覆盖前写）：基线标签 < 基线显式物品 < config `custom-emc`（mapper 运行顺序 Baseline → Crafting → CustomEMC）。
+
+### 10.2 自定义 EMC（`custom-emc`）
+
+```yaml
+custom-emc:
+  minecraft:iron_ingot: 256     # 物品键（也接受 Bukkit 枚举名 IRON_INGOT）
+  "#minecraft:planks": 8        # 物品标签：展开为该标签下全部物品
+```
+
+键解析统一走 `utils.Materials`（`Registry.MATERIAL` / `Material.matchMaterial` / `Bukkit.getTag`）；负值或 0、无法解析的键只告警跳过。
+
+### 10.3 诊断（`core.diagnostics.EmcDiagnostics`）
+
+每次 `EmcGraphManager.map()` 结束生成一份不可变快照，供启动日志与命令复用：
+
+| 维度 | 字段 |
+| --- | --- |
+| 物品覆盖 | `mappedMaterials` / `totalItemMaterials`（`Registry.MATERIAL` 中全部非空气物品）、`emcEntries`（含组件键的总条目）、`unmappedItems`（无 EMC 的纯物品 Material 列表，排序） |
+| 基线 | `baselineEnabled`、`baselineItemAnchors`、`baselineTagAnchors`、`baselineExpandedTagEntries`、`baselineUnknownItems`、`baselineUnknownTags` |
+| 配方 | `craftingEnabled`、`mappedRecipes`、`skippedRecipes`（处理抛异常）、`unhandledRecipes`（不支持的配方/材料选择）、两份明细 `skippedRecipeDetails` / `unhandledRecipeDetails`（`配方键: 原因`） |
+| 其它 | `durationMs` |
+
+输出：启动时 `Debug.info` 打两行摘要（映射结果 + 诊断计数），明细走 `Debug.debug`；命令 `/remc diagnose` 看摘要、`/remc diagnose unmapped` 看无 EMC 物品清单、`/remc diagnose skipped` 看跳过/未支持配方（各最多显示前 50 条，未列出的数量看标题）。

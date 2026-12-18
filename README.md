@@ -24,6 +24,9 @@
 | --- | --- | --- |
 | `/rebaremc`（别名 `/remc`） | — | 显示命令帮助 |
 | `/remc reload` | `rebaremc.reload` | 重载配置与 EMC 数据 |
+| `/remc diagnose` | `rebaremc.diagnose` | 查看本次映射诊断汇总（物品覆盖率、基线锚点、配方统计） |
+| `/remc diagnose unmapped` | `rebaremc.diagnose` | 列出没有 EMC 值的物品（最多显示前 50 条） |
+| `/remc diagnose skipped` | `rebaremc.diagnose` | 列出被跳过/未支持的配方及原因（最多显示前 50 条） |
 
 ## 配置
 
@@ -38,13 +41,22 @@ display:
   enabled: true
 
 mappers:
+  # 是否加载内置原子值基线表（ProjectE 官方锚点，见 jar 内 emc/vanilla-baseline.yml）
+  baseline: true
   # 是否扫描原版/Rebar 配方推导 EMC
   crafting: true
-  # 是否加载自定义 EMC 值（基线表 + config 覆盖）
+  # 是否加载自定义 EMC 值（在基线表之后注入，可覆盖基线）
   custom-emc: true
+
+# 自定义 EMC 值（推导前注入的原子锚点）：物品键或 #物品标签 -> 正整数 EMC
+custom-emc: {}
 ```
 
 修改后可用 `/remc reload` 重载。
+
+### 原子值基线
+
+内置基线表写在随插件打包的 `emc/vanilla-baseline.yml`（数据提取自 ProjectE `mc1.21.1` 的 `pe_custom_conversions` 默认锚点，文件头附 MIT 版权声明）：物品标签在运行期通过 Bukkit 物品标签展开，随后应用显式物品条目；`custom-emc` 在基线之后注入，可逐项 / 按标签覆盖。启动日志会输出覆盖概览，详细清单用 `/remc diagnose` 查看。
 
 ## 多语言
 
@@ -66,8 +78,8 @@ mappers:
 
 ## 开发进度
 
-- 已完成：工程骨架、配置/日志/多语言/ACF 命令/显示骨架、GitHub 自动化、EMC 图推导内核（BigFraction 分数推导 + 迭代松弛 + 反刷归零 + 原版配方映射 + config 自定义 EMC 覆盖，附图算法单测）。
-- 进行中：原子基线表与诊断（阶段 6）、玩家功能（阶段 7）。
+- 已完成：工程骨架、配置/日志/多语言/ACF 命令/显示骨架、GitHub 自动化、EMC 图推导内核（BigFraction 分数推导 + 迭代松弛 + 反刷归零 + 原版配方映射 + config 自定义 EMC 覆盖，附图算法单测）、数据体系（ProjectE 官方基线表提取 + 基线/自定义 Mapper + 覆盖率与跳过配方诊断）。
+- 进行中：玩家功能（阶段 7）。
 - 设计文档：`docs/architecture/emc-model.md`、`docs/architecture/tech-stack.md`。
 
 ## 反馈
@@ -76,4 +88,4 @@ mappers:
 
 ## 许可证
 
-本项目以 GPL v3 许可发布，见 `LICENSE.txt`。移植自 ProjectE（MIT）的源码文件会在文件头保留 ProjectE 的 MIT 版权声明并注明来源。
+本项目以 GPL v3 许可发布，见 `LICENSE.txt`。移植自 ProjectE（MIT）的源码文件会在文件头保留 ProjectE 的 MIT 版权声明并注明来源；`src/main/resources/emc/vanilla-baseline.yml` 的数值提取自 ProjectE，其文件头同样附有 ProjectE 的 MIT 版权声明。

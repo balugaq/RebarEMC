@@ -42,6 +42,15 @@ public final class Messages {
     public static final String KEY_EMC_HEADER = PREFIX + "emc.header";
     public static final String KEY_EMC_VALUE = PREFIX + "emc.value";
     public static final String KEY_EMC_NONE = PREFIX + "emc.none";
+    public static final String KEY_DIAGNOSE_UNAVAILABLE = PREFIX + "diagnose.unavailable";
+    public static final String KEY_DIAGNOSE_HEADER = PREFIX + "diagnose.header";
+    public static final String KEY_DIAGNOSE_ITEMS = PREFIX + "diagnose.items";
+    public static final String KEY_DIAGNOSE_BASELINE = PREFIX + "diagnose.baseline";
+    public static final String KEY_DIAGNOSE_RECIPES = PREFIX + "diagnose.recipes";
+    public static final String KEY_DIAGNOSE_UNMAPPED_HEADER = PREFIX + "diagnose.unmapped-header";
+    public static final String KEY_DIAGNOSE_SKIPPED_HEADER = PREFIX + "diagnose.skipped-header";
+    public static final String KEY_DIAGNOSE_ENTRY = PREFIX + "diagnose.entry";
+    public static final String KEY_DIAGNOSE_UNKNOWN_TOPIC = PREFIX + "diagnose.unknown-topic";
 
     private Messages() {
     }

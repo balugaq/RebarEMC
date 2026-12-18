@@ -53,17 +53,21 @@ com.balugaq.rebaremc
 │   │   └── BigFractionToLongGenerator.java
 │   ├── mappers/
 │   │   ├── IEmcMapper.java
+│   │   ├── BaselineEmcMapper.java       内置基线表 → setValueBefore
 │   │   ├── CustomEmcMapper.java         config custom-emc → setValueBefore
 │   │   └── CraftingMapper.java          Paper Recipe → addConversion
-│   ├── diagnostics/             EmcReport（阶段 6）
+│   ├── diagnostics/             EmcDiagnostics：覆盖率 / 未知基线 / 跳过配方快照
 │   └── managers/                Config / EmcGraph / Command / Display
 ├── implementation/
 │   └── RebarEMCPlugin.java     extends JavaPlugin implements RebarAddon
 ├── integration/                 Rebar 物品适配（后续）
 └── utils/
     ├── Debug.java
+    ├── Materials.java           物品键 / 物品标签解析
     └── Messages.java
 ```
+
+打包资源：`emc/vanilla-baseline.yml`（ProjectE 官方原子值基线，MIT 声明在文件头）、`config.yml`、`lang/{en,zh_CN}.yml`。
 
 ## 4. Manager 划分（对照 construction-wand 的 IManager.setup/shutdown）
 

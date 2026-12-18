@@ -21,13 +21,21 @@ import co.aikar.commands.annotation.CommandAlias;
 import co.aikar.commands.annotation.CommandPermission;
 import co.aikar.commands.annotation.Default;
 import co.aikar.commands.annotation.Description;
+import co.aikar.commands.annotation.Optional;
 import co.aikar.commands.annotation.Subcommand;
+import com.balugaq.rebaremc.core.diagnostics.EmcDiagnostics;
 import com.balugaq.rebaremc.implementation.RebarEMCPlugin;
 import com.balugaq.rebaremc.utils.Debug;
 import com.balugaq.rebaremc.utils.Messages;
 import net.kyori.adventure.text.Component;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 /**
  * 根命令：{@code /rebaremc}（别名 {@code /remc}）。
@@ -38,27 +46,85 @@ import org.jspecify.annotations.NullMarked;
 @SuppressWarnings("unused")
 @NullMarked
 public class RebarEMCCommands extends BaseCommand {
+    private static final int LIST_LIMIT = 50;
 
     @Default
     @CatchUnknown
     @Description("Show RebarEMC command help")
     public void onHelp(CommandSender sender) {
-        sender.sendMessage(Component.text("RebarEMC - /remc reload"));
+        sender.sendMessage(Component.text("RebarEMC - /remc reload | /remc diagnose [unmapped|skipped]"));
     }
 
     @Subcommand("reload")
     @CommandPermission("rebaremc.reload")
     @Description("Reload RebarEMC config and EMC graph")
     public void onReload(CommandSender sender) {
+        Locale locale = localeOf(sender);
         try {
             RebarEMCPlugin.getInstance().reload();
-            sender.sendMessage(Messages.render(sender instanceof org.bukkit.entity.Player
-                ? ((org.bukkit.entity.Player) sender).locale() : null, Messages.KEY_RELOADED));
+            sender.sendMessage(Messages.render(locale, Messages.KEY_RELOADED));
         } catch (Exception e) {
             Debug.severe(e);
-            sender.sendMessage(Messages.render(sender instanceof org.bukkit.entity.Player
-                ? ((org.bukkit.entity.Player) sender).locale() : null,
-                Messages.KEY_RELOAD_FAILED, "error", e.getMessage()));
+            sender.sendMessage(Messages.render(locale, Messages.KEY_RELOAD_FAILED, "error", e.getMessage()));
         }
+    }
+
+    @Subcommand("diagnose")
+    @CommandPermission("rebaremc.diagnose")
+    @Description("Show EMC mapping diagnostics")
+    public void onDiagnose(CommandSender sender, @Optional @Nullable String topic) {
+        Locale locale = localeOf(sender);
+        EmcDiagnostics diagnostics = RebarEMCPlugin.getInstance().getEmcGraphManager() == null
+                ? null
+                : RebarEMCPlugin.getInstance().getEmcGraphManager().getDiagnostics();
+        if (diagnostics == null) {
+            sender.sendMessage(Messages.render(locale, Messages.KEY_DIAGNOSE_UNAVAILABLE));
+            return;
+        }
+        String key = topic == null ? "" : topic.trim().toLowerCase(Locale.ROOT);
+        switch (key) {
+            case "" -> sendSummary(sender, locale, diagnostics);
+            case "unmapped" -> sendList(sender, locale, Messages.KEY_DIAGNOSE_UNMAPPED_HEADER, diagnostics.getUnmappedItems());
+            case "skipped" -> sendList(sender, locale, Messages.KEY_DIAGNOSE_SKIPPED_HEADER, combinedSkipped(diagnostics));
+            default -> sender.sendMessage(Messages.render(locale, Messages.KEY_DIAGNOSE_UNKNOWN_TOPIC, "topic", topic));
+        }
+    }
+
+    private static void sendSummary(CommandSender sender, @Nullable Locale locale, EmcDiagnostics d) {
+        int total = d.getTotalItemMaterials();
+        int mapped = d.getMappedMaterials();
+        String percent = total == 0 ? "0.0%" : String.format(Locale.ROOT, "%.1f%%", mapped * 100.0 / total);
+        sender.sendMessage(Messages.render(locale, Messages.KEY_DIAGNOSE_HEADER, "duration", d.getDurationMs()));
+        sender.sendMessage(Messages.render(locale, Messages.KEY_DIAGNOSE_ITEMS,
+                "mapped", mapped, "total", total, "percent", percent, "unmapped", d.getUnmappedItems().size()));
+        sender.sendMessage(Messages.render(locale, Messages.KEY_DIAGNOSE_BASELINE,
+                "items", d.getBaselineItemAnchors(),
+                "tags", d.getBaselineTagAnchors(),
+                "expanded", d.getBaselineExpandedTagEntries(),
+                "unknown_items", d.getBaselineUnknownItems().size(),
+                "unknown_tags", d.getBaselineUnknownTags().size()));
+        sender.sendMessage(Messages.render(locale, Messages.KEY_DIAGNOSE_RECIPES,
+                "mapped", d.getMappedRecipes(),
+                "skipped", d.getSkippedRecipes(),
+                "unhandled", d.getUnhandledRecipes()));
+    }
+
+    private static void sendList(CommandSender sender, @Nullable Locale locale, String headerKey, List<String> entries) {
+        int shown = Math.min(LIST_LIMIT, entries.size());
+        sender.sendMessage(Messages.render(locale, headerKey, "shown", shown, "total", entries.size()));
+        for (int i = 0; i < shown; i++) {
+            sender.sendMessage(Messages.render(locale, Messages.KEY_DIAGNOSE_ENTRY, "entry", entries.get(i)));
+        }
+    }
+
+    private static List<String> combinedSkipped(EmcDiagnostics diagnostics) {
+        List<String> combined = new ArrayList<>(diagnostics.getSkippedRecipeDetails().size() + diagnostics.getUnhandledRecipeDetails().size());
+        combined.addAll(diagnostics.getSkippedRecipeDetails());
+        combined.addAll(diagnostics.getUnhandledRecipeDetails());
+        return combined;
+    }
+
+    private static @Nullable Locale localeOf(CommandSender sender) {
+        return sender instanceof Player player ? player.locale() : null;
     }
 }

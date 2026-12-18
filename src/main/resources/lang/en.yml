@@ -8,3 +8,13 @@ message:
     header: "<gold>EMC <gray>- %item%"
     value: "<yellow>EMC: <white>%value%"
     none: "<gray>No EMC value"
+  diagnose:
+    unavailable: "<red>No diagnostics available right now"
+    header: "<gold>RebarEMC diagnostics <gray>(%duration% ms)"
+    items: "<yellow>Item coverage: <white>%mapped%<gray>/<white>%total% <gray>(%percent%), no EMC: <white>%unmapped%"
+    baseline: "<yellow>Baseline anchors: <white>%items% <gray> items + <white>%tags%<gray> tags (expanded to <white>%expanded%<gray>); unknown items <white>%unknown_items%<gray>, unknown tags <white>%unknown_tags%"
+    recipes: "<yellow>Recipes: mapped <white>%mapped%<gray>, skipped <white>%skipped%<gray>, unsupported <white>%unhandled%"
+    unmapped-header: "<gray>Items without EMC (first %shown% of %total%):"
+    skipped-header: "<gray>Skipped recipes (first %shown% of %total%):"
+    entry: "<gray>  - <white>%entry%"
+    unknown-topic: "<red>Unknown diagnostics topic: %topic%<gray>, available: unmapped, skipped"
