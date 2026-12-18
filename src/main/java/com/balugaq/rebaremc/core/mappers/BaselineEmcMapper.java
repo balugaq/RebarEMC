@@ -115,8 +115,9 @@ public class BaselineEmcMapper implements IEmcMapper {
         }
 
         Debug.info("BaselineEMCMapper: " + appliedItems + " item anchors + " + appliedTags + " tags (expanded to "
-                + expandedTagEntries + " entries), unknown items=" + unknownItems.size()
-                + ", unknown tags=" + unknownTags.size());
+                + expandedTagEntries + " entries)"
+                + (unknownItems.isEmpty() ? "" : ", unknown items=" + unknownItems)
+                + (unknownTags.isEmpty() ? "" : ", unknown tags=" + unknownTags));
         if (!unknownItems.isEmpty()) {
             Debug.debug("Unknown baseline items: " + unknownItems);
         }
