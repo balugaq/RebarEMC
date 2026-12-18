@@ -1,10 +1,12 @@
 # 本地规划文档（主人明确要求不上传）
 PLAN.md
 
-# WorkBuddy / CodeGraph / Trellis 本地资产
+# WorkBuddy / CodeGraph / Trellis / CodeBuddy 本地资产
 .workbuddy/
 .codegraph/
 .trellis/
+.codebuddy/
+.gitattributes
 
 # Gradle
 .gradle/

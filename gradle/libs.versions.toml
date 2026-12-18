@@ -1,0 +1,23 @@
+[versions]
+paper = "1.21.8-R0.1-SNAPSHOT"
+rebar = "0.46.1-26.3"
+commons-math3 = "3.6.1"
+lombok = "1.18.46"
+jspecify = "1.0.0"
+junit = "5.11.4"
+shadow = "9.0.0"
+plugin-yml = "0.6.0"
+run-paper = "2.3.0"
+
+[libraries]
+paper-api = { group = "io.papermc.paper", name = "paper-api", version.ref = "paper" }
+rebar = { group = "io.github.pylonmc", name = "rebar", version.ref = "rebar" }
+commons-math3 = { group = "org.apache.commons", name = "commons-math3", version.ref = "commons-math3" }
+lombok = { group = "org.projectlombok", name = "lombok", version.ref = "lombok" }
+jspecify = { group = "org.jspecify", name = "jspecify", version.ref = "jspecify" }
+junit-jupiter = { group = "org.junit.jupiter", name = "junit-jupiter", version.ref = "junit" }
+
+[plugins]
+shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }
+plugin-yml = { id = "net.minecrell.plugin-yml.bukkit", version.ref = "plugin-yml" }
+run-paper = { id = "xyz.jpenilla.run-paper", version.ref = "run-paper" }

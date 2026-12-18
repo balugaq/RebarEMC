@@ -1,0 +1,54 @@
+/*
+ * Copyright (c) 2026 balugaq
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+package com.balugaq.rebaremc.core.managers;
+
+import com.balugaq.rebaremc.implementation.RebarEMCPlugin;
+import lombok.Getter;
+import org.bukkit.configuration.file.FileConfiguration;
+import org.jspecify.annotations.NullMarked;
+
+/**
+ * 配置加载，缺省值补进 config.yml。
+ *
+ * @author balugaq
+ */
+@Getter
+@NullMarked
+public class ConfigManager implements IManager {
+    private final RebarEMCPlugin plugin;
+    private boolean debug;
+    private boolean enableDisplay;
+    private boolean enableCraftingMapper;
+    private boolean enableCustomEmcMapper;
+
+    public ConfigManager(RebarEMCPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    @Override
+    public void setup() {
+        plugin.saveDefaultConfig();
+        FileConfiguration config = plugin.getConfig();
+        debug = config.getBoolean("debug", false);
+        enableDisplay = config.getBoolean("display.enabled", true);
+        enableCraftingMapper = config.getBoolean("mappers.crafting", true);
+        enableCustomEmcMapper = config.getBoolean("mappers.custom-emc", true);
+    }
+
+    @Override
+    public void shutdown() {
+    }
+}

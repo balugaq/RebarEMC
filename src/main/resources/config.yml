@@ -1,0 +1,14 @@
+# RebarEMC 配置
+
+# 输出调试日志
+debug: false
+
+display:
+  # 是否在物品 Lore / 悬停提示显示 EMC
+  enabled: true
+
+mappers:
+  # 是否扫描原版/Rebar 配方推导 EMC
+  crafting: true
+  # 是否加载自定义 EMC 值（基线表 + config 覆盖）
+  custom-emc: true
