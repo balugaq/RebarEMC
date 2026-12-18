@@ -1,0 +1,134 @@
+# RebarEMC 技术选型定案（阶段 2）
+
+> 所有依赖坐标已于 2026-12-18 逐个验证可解析性。
+> 骨架参照 `construction-wand`（Rebar addon），工程规范参照 `JustEnoughGuide` + `mc-plugin-github-automation` skill。
+
+## 1. 依赖坐标（version catalog）
+
+| 别名 | 坐标 | 版本 | 用途 | 可解析性 |
+| --- | --- | --- | --- | --- |
+| `paper-api` | `io.papermc.paper:paper-api` | `1.21.8-R0.1-SNAPSHOT` | 服务端 API（compileOnly） | ✅ Paper repo metadata 200（快照带时间戳文件名，pom 直链 404 正常，construction-wand 已验证可用） |
+| `rebar` | `io.github.pylonmc:rebar` | `0.46.1-26.3` | Rebar addon 框架（compileOnly，服务端自带） | ✅ jitpack pom 200 |
+| `commons-math3` | `org.apache.commons:commons-math3` | `3.6.1` | `BigFraction` 分数算术（implementation + shade relocate） | ✅ Maven Central pom 200；3.6.2 不存在（404） |
+| `lombok` | `org.projectlombok:lombok` | `1.18.46` | 注解（compileOnly + annotationProcessor） | ✅ 200 |
+| `jspecify` | `org.jspecify:jspecify` | `1.0.0` | `@NullMarked` 等（compileOnly） | ✅ 200 |
+| `junit-jupiter` | `org.junit.jupiter:junit-jupiter` | `5.11.4` | 图算法单测（testImplementation） | ✅ 200 |
+
+**不引入**：`fastutil`（Paper 服务端自带 `it.unimi.dsi.fastutil.*`，对标 PE 图的 `Object2IntMap`，直接用即可）；
+`pylon`（骨架里有但 RebarEMC 第一版不接 Pylon 生态）；Slimefun 全家桶（不兼容）。
+
+**commons-math3 处理**：`implementation(libs.commons.math3)` + shadow 里 `relocate("org.apache.commons.math3", "<group>.shaded.math3")`，
+避免与服务端其他插件的 commons-math3 冲突。
+
+## 2. Java / 构建基线
+
+- Java toolchain `25`，`compileJava.options.release = 21`（跟 construction-wand 一致，主人确认不改）
+- Gradle 用本地 `D:/gradle/gradle-9.9.3/bin/gradle`（主人全局规矩），wrapper 仍生成供 CI 用
+- shadow `9.0.0`、plugin-yml.bukkit `0.6.0`（生成 plugin.yml）、run-paper `2.3.0`、foojay resolver（CI 自动供给 JDK 25）
+- `group = com.balugaq`，`version = 0.1.0-SNAPSHOT`，主类 `com.balugaq.rebaremc.implementation.RebarEMCPlugin`
+- `plugin.yml`：`depend = [Rebar]`、`apiVersion = 1.21`、`load = STARTUP`；版本占位符 `${version}` + `processResources.expand`
+
+## 3. 包结构
+
+```
+com.balugaq.rebaremc
+├── api/                        对外查询接口（阶段 8 填充，第一版只留 package-info）
+│   └── package-info.java
+├── core/
+│   ├── EmcValue.java           long 对外值 + BigFraction 内部值的封装
+│   ├── EmcStack.java           节点接口（NormalizedSimpleStack 对应物）
+│   ├── ItemStackKey.java       EmcStack 实现（Material + DataComponent 指纹 + 数量归一）
+│   ├── Conversion.java         边：output/outnumber/ingredientsWithAmount/arithmetic/value
+│   ├── MappingCollector.java   收集器：addConversion/setValueBefore/setValueAfter/finishCollection
+│   ├── GraphMapper.java        SimpleGraphMapper 对应物：迭代松弛 + 取最小值 + 反刷归零
+│   ├── FractionArithmetic.java HiddenBigFractionArithmetic 对应物（内部算术）
+│   ├── FractionToLong.java     BigFractionToLongGenerator 对应物（对外截断）
+│   ├── mappers/
+│   │   ├── IEmcMapper.java     映射器接口
+│   │   ├── CustomEmcMapper.java  配置/基线值 → setValueBefore
+│   │   └── CraftingMapper.java   Paper Recipe → addConversion
+│   └── diagnostics/
+│       └── EmcReport.java      覆盖率 / 孤岛 / 被跳过配方诊断
+├── core/managers/              Manager 生命周期（见 §4）
+├── implementation/
+│   └── RebarEMCPlugin.java     extends JavaPlugin implements RebarAddon
+├── integration/                 Rebar 物品适配（第一版先空壳）
+└── utils/
+    ├── Debug.java
+    └── KeyUtil.java
+```
+
+## 4. Manager 划分（对照 construction-wand 的 IManager.setup/shutdown）
+
+| Manager | 职责 | setup 顺序 |
+| --- | --- | --- |
+| `ConfigManager` | 加载 config.yml（debug、启用的 mapper、原子值覆盖、安全锁策略） | 1 |
+| `EmcGraphManager` | 持有 GraphMapper + 最终 emcMap，编排 map() 流水线；提供 `getEmc(ItemStack): long` | 2 |
+| `RecipeManager` | 扫描 Paper RecipeManager，喂给 CraftingMapper | 3（在 EmcGraphManager.map 内调用） |
+| `CommandManager` | `/emc query` 等命令注册 | 4 |
+| `DisplayManager` | Lore / 悬停 EMC 显示（阶段 7） | 5 |
+
+`shutdown()` 里逆序清理；`reload()` = `onDisable() + onEnable()`（照 construction-wand）。
+
+## 5. 版权头模板
+
+### 5.1 自研代码（GPL v3，参照 JustEnoughGuide）
+
+```java
+/*
+ * Copyright (c) 2026 balugaq
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+```
+
+### 5.2 移植 PE 代码（MIT，注明来源）
+
+```java
+/*
+ * Copyright (c) 2020 Sin Tachikawa
+ * Ported from ProjectE (https://github.com/sinkillerj/ProjectE), branch mc1.21.1
+ * Original file: moze_intel/projecte/emc/<原文件路径>
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+```
+
+**判定规则**：
+- 直接移植/改写 PE 算法（GraphMapper、FractionArithmetic、FractionToLong、Conversion 核心逻辑）→ 用 5.2
+- 基于 PE 设计但完全自研（ConfigManager、命令、诊断、Rebar 适配）→ 用 5.1
+- 每个源文件头只能选一种，不混用。
+
+## 6. 阶段 2 完成判定
+
+- [x] 依赖坐标全部验证可解析
+- [x] 包结构定案
+- [x] Manager 划分定案
+- [x] 版权头模板定案（两套）
+- [x] §7 决策按 PE 代码（BigFraction）落实
