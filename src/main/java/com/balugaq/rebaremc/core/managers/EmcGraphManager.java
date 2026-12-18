@@ -35,7 +35,7 @@ public class EmcGraphManager implements IManager {
 
     @Override
     public void setup() {
-        Debug.log("EMC graph placeholder (mapper implementation pending)");
+        Debug.info("EMC graph placeholder (mapper implementation pending)");
     }
 
     @Override

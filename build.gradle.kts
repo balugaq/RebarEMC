@@ -37,6 +37,9 @@ repositories {
     maven("https://jitpack.io") {
         name = "JitPack"
     }
+    maven("https://repo.aikar.co/content/groups/aikar/") {
+        name = "Aikar"
+    }
 }
 
 dependencies {
@@ -51,6 +54,9 @@ dependencies {
     // BigFraction 分数算术：内部推导用，需 shade 进产物
     implementation(libs.commons.math3)
 
+    // ACF 注解驱动命令框架，shade + relocate 进产物
+    implementation(libs.acf.paper)
+
     testImplementation(libs.paper.api)
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
@@ -62,6 +68,8 @@ java {
 
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
+    // ACF 依赖参数名生成 Syntax 提示
+    options.compilerArgs.add("-parameters")
 }
 
 tasks.withType<Test>().configureEach {
@@ -72,6 +80,10 @@ tasks.withType<Test>().configureEach {
 tasks.shadowJar {
     // commons-math3 relocate，避免与服务端其他插件冲突
     relocate("org.apache.commons.math3", "${project.group}.shaded.math3")
+
+    // ACF 命令框架 shade/relocate，避免同服多插件类冲突
+    relocate("co.aikar.commands", "${project.group}.rebaremc.libraries.acf.commands")
+    relocate("co.aikar.locales", "${project.group}.rebaremc.libraries.acf.locales")
 
     exclude("META-INF/maven/**")
     exclude("META-INF/versions/**")

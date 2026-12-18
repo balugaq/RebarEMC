@@ -1,0 +1,10 @@
+addon: "RebarEMC"
+
+message:
+  reloaded: "<green>RebarEMC 已重载"
+  no-permission: "<red>你没有权限使用此命令"
+  reload-failed: "<red>RebarEMC 重载失败: %error%"
+  emc:
+    header: "<gold>EMC <gray>- %item%"
+    value: "<yellow>EMC: <white>%value%"
+    none: "<gray>无 EMC 值"

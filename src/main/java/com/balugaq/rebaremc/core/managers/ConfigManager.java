@@ -41,6 +41,21 @@ public class ConfigManager implements IManager {
     @Override
     public void setup() {
         plugin.saveDefaultConfig();
+        loadConfig();
+    }
+
+    /**
+     * 从磁盘重新读取 config.yml 并刷新字段；不触发其它管理器的重算。
+     */
+    public void reload() {
+        plugin.reloadConfig();
+        loadConfig();
+    }
+
+    /**
+     * 把当前 FileConfiguration 的值读进字段。
+     */
+    public void loadConfig() {
         FileConfiguration config = plugin.getConfig();
         debug = config.getBoolean("debug", false);
         enableDisplay = config.getBoolean("display.enabled", true);

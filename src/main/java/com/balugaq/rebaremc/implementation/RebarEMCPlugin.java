@@ -49,23 +49,23 @@ public class RebarEMCPlugin extends JavaPlugin implements RebarAddon {
         registerWithRebar();
 
         Debug.init(this);
-        Debug.log("Loading config");
+        Debug.info("Loading config");
         configManager = new ConfigManager(this);
         configManager.setup();
 
-        Debug.log("Building EMC graph");
+        Debug.info("Building EMC graph");
         emcGraphManager = new EmcGraphManager(this);
         emcGraphManager.setup();
 
-        Debug.log("Registering commands");
+        Debug.info("Registering commands");
         commandManager = new CommandManager(this);
         commandManager.setup();
 
-        Debug.log("Loading display manager");
+        Debug.info("Loading display manager");
         displayManager = new DisplayManager(this);
         displayManager.setup();
 
-        Debug.log("RebarEMC Done!");
+        Debug.info("RebarEMC Done!");
     }
 
     public void reload() {
@@ -80,7 +80,7 @@ public class RebarEMCPlugin extends JavaPlugin implements RebarAddon {
         if (commandManager != null) commandManager.shutdown();
         if (emcGraphManager != null) emcGraphManager.shutdown();
         if (configManager != null) configManager.shutdown();
-        Debug.log("Disabled RebarEMC!");
+        Debug.info("Disabled RebarEMC!");
     }
 
     @Override

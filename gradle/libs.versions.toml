@@ -5,6 +5,7 @@ commons-math3 = "3.6.1"
 lombok = "1.18.46"
 jspecify = "1.0.0"
 junit = "5.11.4"
+acf = "0.5.1-SNAPSHOT"
 shadow = "9.0.0"
 plugin-yml = "0.6.0"
 run-paper = "2.3.0"
@@ -16,6 +17,7 @@ commons-math3 = { group = "org.apache.commons", name = "commons-math3", version.
 lombok = { group = "org.projectlombok", name = "lombok", version.ref = "lombok" }
 jspecify = { group = "org.jspecify", name = "jspecify", version.ref = "jspecify" }
 junit-jupiter = { group = "org.junit.jupiter", name = "junit-jupiter", version.ref = "junit" }
+acf-paper = { group = "co.aikar", name = "acf-paper", version.ref = "acf" }
 
 [plugins]
 shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }

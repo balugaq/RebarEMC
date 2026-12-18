@@ -15,17 +15,22 @@
  */
 package com.balugaq.rebaremc.core.managers;
 
+import co.aikar.commands.PaperCommandManager;
+import com.balugaq.rebaremc.core.commands.RebarEMCCommands;
 import com.balugaq.rebaremc.implementation.RebarEMCPlugin;
+import lombok.Getter;
 import org.jspecify.annotations.NullMarked;
 
 /**
- * 命令注册，阶段 7 填充。
+ * 基于 ACF 注解驱动的命令注册，卸载时对称反注册，避免 reload 残留重复命令。
  *
  * @author balugaq
  */
+@Getter
 @NullMarked
 public class CommandManager implements IManager {
     private final RebarEMCPlugin plugin;
+    private PaperCommandManager acf;
 
     public CommandManager(RebarEMCPlugin plugin) {
         this.plugin = plugin;
@@ -33,9 +38,15 @@ public class CommandManager implements IManager {
 
     @Override
     public void setup() {
+        acf = new PaperCommandManager(plugin);
+        acf.registerCommand(new RebarEMCCommands());
     }
 
     @Override
     public void shutdown() {
+        if (acf != null) {
+            acf.unregisterCommands();
+            acf = null;
+        }
     }
 }

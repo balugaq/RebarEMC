@@ -1,0 +1,10 @@
+addon: "RebarEMC"
+
+message:
+  reloaded: "<green>RebarEMC reloaded"
+  no-permission: "<red>You do not have permission to use this command"
+  reload-failed: "<red>Failed to reload RebarEMC: %error%"
+  emc:
+    header: "<gold>EMC <gray>- %item%"
+    value: "<yellow>EMC: <white>%value%"
+    none: "<gray>No EMC value"
