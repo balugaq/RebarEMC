@@ -23,7 +23,7 @@
 ## 2. Java / 构建基线
 
 - Java toolchain `25`，`compileJava.options.release = 21`（跟 construction-wand 一致，主人确认不改）
-- Gradle 用本地 `D:/gradle/gradle-9.9.3/bin/gradle`（主人全局规矩），wrapper 仍生成供 CI 用
+- Gradle：开发时优先用主人本机安装的发行版（路径属本机环境，不写入仓库）；CI 与可移植构建统一用 wrapper
 - shadow `9.0.0`、plugin-yml.bukkit `0.6.0`（生成 plugin.yml）、run-paper `2.3.0`、foojay resolver（CI 自动供给 JDK 25）
 - `group = com.balugaq`，`version = 0.1.0-SNAPSHOT`，主类 `com.balugaq.rebaremc.implementation.RebarEMCPlugin`
 - `plugin.yml`：`depend = [Rebar]`、`apiVersion = 1.21`、`load = STARTUP`；版本占位符 `${version}` + `processResources.expand`
