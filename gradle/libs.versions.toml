@@ -1,5 +1,5 @@
 [versions]
-paper = "1.21.8-R0.1-SNAPSHOT"
+paper = "26.3.build.277-stable"
 rebar = "0.47.0-26.3"
 commons-math3 = "3.6.1"
 lombok = "1.18.48"
