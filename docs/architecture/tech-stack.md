@@ -7,12 +7,12 @@
 
 | 别名 | 坐标 | 版本 | 用途 | 可解析性 |
 | --- | --- | --- | --- | --- |
-| `paper-api` | `io.papermc.paper:paper-api` | `1.21.8-R0.1-SNAPSHOT` | 服务端 API（compileOnly） | ✅ Paper repo metadata 200（快照带时间戳文件名，pom 直链 404 正常，construction-wand 已验证可用） |
+| `paper-api` | `io.papermc.paper:paper-api` | `26.3.build.277-stable` | 服务端 API（compileOnly） | ✅ 200（已与运行时测试目标 MC 26.3 对齐） |
 | `rebar` | `io.github.pylonmc:rebar` | `0.47.0-26.3` | Rebar addon 框架（compileOnly，服务端自带） | ✅ jitpack pom 200 |
 | `commons-math3` | `org.apache.commons:commons-math3` | `3.6.1` | `BigFraction` 分数算术（implementation + shade relocate） | ✅ Maven Central pom 200；3.6.2 不存在（404） |
-| `lombok` | `org.projectlombok:lombok` | `1.18.46` | 注解（compileOnly + annotationProcessor） | ✅ 200 |
+| `lombok` | `org.projectlombok:lombok` | `1.18.48` | 注解（compileOnly + annotationProcessor） | ✅ 200 |
 | `jspecify` | `org.jspecify:jspecify` | `1.0.1` | `@NullMarked` 等（compileOnly） | ✅ 200 |
-| `junit-jupiter` | `org.junit.jupiter:junit-jupiter` | `5.11.4` | 图算法单测（testImplementation） | ✅ 200 |
+| `junit-jupiter` | `org.junit.jupiter:junit-jupiter` | `6.1.3` | 图算法单测（testImplementation） | ✅ 200 |
 
 **不引入**：`fastutil`（Paper 服务端自带 `it.unimi.dsi.fastutil.*`，对标 PE 图的 `Object2IntMap`，直接用即可）；
 `pylon`（骨架里有但 RebarEMC 第一版不接 Pylon 生态）；Slimefun 全家桶（不兼容）。
@@ -24,7 +24,7 @@
 
 - Java toolchain `25`，**不设** `compileJava.options.release`（invui 传递依赖要求 JVM 25，设 `release=21` 会触发版本门禁失败）
 - Gradle：开发时优先用主人本机安装的发行版（路径属本机环境，不写入仓库）；CI 与可移植构建统一用 wrapper
-- shadow `9.6.1`、plugin-yml.bukkit `0.6.0`（生成 plugin.yml）、run-paper `2.3.0`、foojay resolver（CI 自动供给 JDK 25）
+- shadow `9.6.1`、plugin-yml.bukkit `0.6.0`（生成 plugin.yml）、run-paper `3.1.0`、foojay resolver（CI 自动供给 JDK 25）
 - `group = com.balugaq`，`version = 0.1.0-SNAPSHOT`，主类 `com.balugaq.rebaremc.implementation.RebarEMCPlugin`
 - `plugin.yml`：由 `plugin-yml.bukkit` 在构建期生成，`depend = [Rebar]`、`apiVersion = 1.21`、`load = STARTUP`；`version` 直接取 `project.version`
 

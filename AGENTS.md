@@ -17,7 +17,7 @@
 | --- | --- |
 | 定位 | Paper 服务器插件，**Rebar addon**，在 Paper + Rebar 生态中重实现 ProjectE 的 EMC 价值图谱（配方图推导 + 原子物品基线值） |
 | 入口类 | `com.balugaq.rebaremc.implementation.RebarEMCPlugin`（`extends JavaPlugin implements RebarAddon`） |
-| 版本目标 | Java 25 工具链、编译基线 paper-api 1.21.8、Rebar 0.47.0-26.3、运行时测试目标 MC 26.3、`api-version: 1.21` |
+| 版本目标 | Java 25 工具链、编译基线 paper-api 26.3、Rebar 0.47.0-26.3、运行时测试目标 MC 26.3、`api-version: 1.21` |
 | 仓库策略 | 直接在 `master` 开发；主人已授权每完成一部分代码可直接 commit + push |
 | AI 职责范围 | 编写/修改功能代码、Bug 修复、构建/CI 维护、文档维护；每完成一个阶段或卡住时 QQ 通知主人并说明「我可以做什么」 |
 
