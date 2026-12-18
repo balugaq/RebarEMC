@@ -156,7 +156,9 @@ PE 的安全不是单点配置，而是三道机制叠加：
   - 带数据组件的条目剔除（`goat_horn` 的 8 个 instrument 变体，第一版不支持组件级基线）；
   - ProjectE 用 NeoForge 通用标签（`c:ingots/iron` 等）锚定物品，Paper 没有 `c:` 标签 → 提取时翻译成对应原版物品
     （如 `c:gems/diamond → minecraft:diamond`，19 条标签映射见资源文件头）；无原版物品的 `c:` 标签丢弃（`c:ingots/uranium`、`c:gems/ruby|sapphire|peridot`）。
-  - 结果：**192 条物品锚点 + 9 个原版物品标签**（`small_flowers`、`logs`、`planks`、`wool` 等），全部物品 id 已核对存在于 paper-api 26.3 的 `Material`。
+  - `minecraft:tall_flowers` 在 Paper 26.3 的物品标签里已不存在（运行期实测 `Bukkit.getTag` 返回 null）→ 把它的 1.21.1 成员
+    （sunflower、lilac、peony、rose_bush、pitcher_plant）钉成显式物品条目（值 32），不再保留该标签。
+  - 结果：**197 条物品锚点 + 8 个原版物品标签**（`small_flowers`、`logs`、`planks`、`wool` 等），全部物品 id 已核对存在于 paper-api 26.3 的 `Material`。
 - **运行期**：`BaselineEmcMapper` 用 `YamlConfiguration` 读资源；`tags` 通过 `Bukkit.getTag(Tag.REGISTRY_ITEMS, key, Material.class)` 展开（天然跟随当前 MC 版本的标签内容），先 `tags` 后 `items`，显式条目优先；未知物品/标签不报错，计入诊断。
 - **优先级**（同一次 `setValueBefore` 后写覆盖前写）：基线标签 < 基线显式物品 < config `custom-emc`（mapper 运行顺序 Baseline → Crafting → CustomEMC）。
 
