@@ -22,11 +22,11 @@
 
 ## 2. Java / 构建基线
 
-- Java toolchain `25`，`compileJava.options.release = 21`（跟 construction-wand 一致，主人确认不改）
+- Java toolchain `25`，**不设** `compileJava.options.release`（invui 传递依赖要求 JVM 25，设 `release=21` 会触发版本门禁失败）
 - Gradle：开发时优先用主人本机安装的发行版（路径属本机环境，不写入仓库）；CI 与可移植构建统一用 wrapper
 - shadow `9.0.0`、plugin-yml.bukkit `0.6.0`（生成 plugin.yml）、run-paper `2.3.0`、foojay resolver（CI 自动供给 JDK 25）
 - `group = com.balugaq`，`version = 0.1.0-SNAPSHOT`，主类 `com.balugaq.rebaremc.implementation.RebarEMCPlugin`
-- `plugin.yml`：`depend = [Rebar]`、`apiVersion = 1.21`、`load = STARTUP`；版本占位符 `${version}` + `processResources.expand`
+- `plugin.yml`：由 `plugin-yml.bukkit` 在构建期生成，`depend = [Rebar]`、`apiVersion = 1.21`、`load = STARTUP`；`version` 直接取 `project.version`
 
 ## 3. 包结构
 
@@ -64,8 +64,8 @@ com.balugaq.rebaremc
 | --- | --- | --- |
 | `ConfigManager` | 加载 config.yml（debug、启用的 mapper、原子值覆盖、安全锁策略） | 1 |
 | `EmcGraphManager` | 持有 GraphMapper + 最终 emcMap，编排 map() 流水线；提供 `getEmc(ItemStack): long` | 2 |
-| `RecipeManager` | 扫描 Paper RecipeManager，喂给 CraftingMapper | 3（在 EmcGraphManager.map 内调用） |
-| `CommandManager` | `/emc query` 等命令注册 | 4 |
+| `RecipeManager` | 扫描 Paper RecipeManager，喂给 CraftingMapper | 阶段 5 再建类（当前扫描逻辑计划并入 EmcGraphManager 流水线） |
+| `CommandManager` | ACF 命令注册（`/rebaremc`、`/remc`、`/remc reload`） | 3 |
 | `DisplayManager` | Lore / 悬停 EMC 显示（阶段 7） | 5 |
 
 `shutdown()` 里逆序清理；`reload()` = `onDisable() + onEnable()`（照 construction-wand）。

@@ -6,7 +6,6 @@ PLAN.md
 .codegraph/
 .trellis/
 .codebuddy/
-.gitattributes
 
 # Gradle
 .gradle/
