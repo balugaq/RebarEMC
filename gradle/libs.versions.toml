@@ -2,7 +2,7 @@
 paper = "1.21.8-R0.1-SNAPSHOT"
 rebar = "0.47.0-26.3"
 commons-math3 = "3.6.1"
-lombok = "1.18.46"
+lombok = "1.18.48"
 jspecify = "1.0.1"
 junit = "5.11.4"
 acf = "0.5.1-SNAPSHOT"
