@@ -87,7 +87,7 @@ jobs:
           # RebarEMC 的 plugin.yml 里 depend: [Rebar]，不装 Rebar 会被拒绝启用
           # 版本与 gradle/libs.versions.toml 的 rebar 坐标保持一致
           curl -L -o server/plugins/Rebar.jar \
-            "https://github.com/pylonmc/rebar/releases/download/0.46.1-26.3/rebar-0.46.1-26.3.jar"
+            "https://github.com/pylonmc/rebar/releases/download/0.47.0-26.3/rebar-0.47.0-26.3.jar"
 
       - name: Run Paper server and load plugin
         id: run-server

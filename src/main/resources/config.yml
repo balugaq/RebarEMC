@@ -12,3 +12,9 @@ mappers:
   crafting: true
   # 是否加载自定义 EMC 值（基线表 + config 覆盖）
   custom-emc: true
+
+# 自定义 EMC 值（推导前注入的原子锚点）：物品键 -> 正整数 EMC
+# 示例：
+# custom-emc:
+#   minecraft:iron_ingot: 256
+custom-emc: {}

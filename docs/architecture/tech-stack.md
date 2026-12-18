@@ -8,10 +8,10 @@
 | 别名 | 坐标 | 版本 | 用途 | 可解析性 |
 | --- | --- | --- | --- | --- |
 | `paper-api` | `io.papermc.paper:paper-api` | `1.21.8-R0.1-SNAPSHOT` | 服务端 API（compileOnly） | ✅ Paper repo metadata 200（快照带时间戳文件名，pom 直链 404 正常，construction-wand 已验证可用） |
-| `rebar` | `io.github.pylonmc:rebar` | `0.46.1-26.3` | Rebar addon 框架（compileOnly，服务端自带） | ✅ jitpack pom 200 |
+| `rebar` | `io.github.pylonmc:rebar` | `0.47.0-26.3` | Rebar addon 框架（compileOnly，服务端自带） | ✅ jitpack pom 200 |
 | `commons-math3` | `org.apache.commons:commons-math3` | `3.6.1` | `BigFraction` 分数算术（implementation + shade relocate） | ✅ Maven Central pom 200；3.6.2 不存在（404） |
 | `lombok` | `org.projectlombok:lombok` | `1.18.46` | 注解（compileOnly + annotationProcessor） | ✅ 200 |
-| `jspecify` | `org.jspecify:jspecify` | `1.0.0` | `@NullMarked` 等（compileOnly） | ✅ 200 |
+| `jspecify` | `org.jspecify:jspecify` | `1.0.1` | `@NullMarked` 等（compileOnly） | ✅ 200 |
 | `junit-jupiter` | `org.junit.jupiter:junit-jupiter` | `5.11.4` | 图算法单测（testImplementation） | ✅ 200 |
 
 **不引入**：`fastutil`（Paper 服务端自带 `it.unimi.dsi.fastutil.*`，对标 PE 图的 `Object2IntMap`，直接用即可）；
@@ -24,7 +24,7 @@
 
 - Java toolchain `25`，**不设** `compileJava.options.release`（invui 传递依赖要求 JVM 25，设 `release=21` 会触发版本门禁失败）
 - Gradle：开发时优先用主人本机安装的发行版（路径属本机环境，不写入仓库）；CI 与可移植构建统一用 wrapper
-- shadow `9.0.0`、plugin-yml.bukkit `0.6.0`（生成 plugin.yml）、run-paper `2.3.0`、foojay resolver（CI 自动供给 JDK 25）
+- shadow `9.6.1`、plugin-yml.bukkit `0.6.0`（生成 plugin.yml）、run-paper `2.3.0`、foojay resolver（CI 自动供给 JDK 25）
 - `group = com.balugaq`，`version = 0.1.0-SNAPSHOT`，主类 `com.balugaq.rebaremc.implementation.RebarEMCPlugin`
 - `plugin.yml`：由 `plugin-yml.bukkit` 在构建期生成，`depend = [Rebar]`、`apiVersion = 1.21`、`load = STARTUP`；`version` 直接取 `project.version`
 
@@ -32,30 +32,37 @@
 
 ```
 com.balugaq.rebaremc
-├── api/                        对外查询接口（阶段 8 填充，第一版只留 package-info）
-│   └── package-info.java
+├── api/                        对外查询接口（阶段 8 填充）
 ├── core/
-│   ├── EmcValue.java           long 对外值 + BigFraction 内部值的封装
-│   ├── EmcStack.java           节点接口（NormalizedSimpleStack 对应物）
-│   ├── ItemStackKey.java       EmcStack 实现（Material + DataComponent 指纹 + 数量归一）
-│   ├── Conversion.java         边：output/outnumber/ingredientsWithAmount/arithmetic/value
-│   ├── MappingCollector.java   收集器：addConversion/setValueBefore/setValueAfter/finishCollection
-│   ├── GraphMapper.java        SimpleGraphMapper 对应物：迭代松弛 + 取最小值 + 反刷归零
-│   ├── FractionArithmetic.java HiddenBigFractionArithmetic 对应物（内部算术）
-│   ├── FractionToLong.java     BigFractionToLongGenerator 对应物（对外截断）
+│   ├── stack/
+│   │   ├── EmcStack.java       节点接口（NormalizedSimpleStack 对应物）
+│   │   ├── ItemStackKey.java   物品节点（Material + 数据组件指纹）
+│   │   └── FakeEmcStack.java   候选集合虚拟节点（NSSFake 对应物）
+│   ├── arithmetic/             移植自 ProjectE（MIT 头）
+│   │   ├── IValueArithmetic.java
+│   │   ├── FullBigFractionArithmetic.java
+│   │   └── HiddenBigFractionArithmetic.java
+│   ├── collector/              移植自 ProjectE（MIT 头）
+│   │   ├── IMappingCollector.java
+│   │   ├── AbstractMappingCollector.java
+│   │   ├── MappingCollector.java        边存储 + Conversion
+│   │   ├── SimpleGraphMapper.java       迭代松弛 + 反刷归零
+│   │   └── LongToBigFractionCollector.java
+│   ├── generator/              移植自 ProjectE（MIT 头）
+│   │   ├── IValueGenerator.java
+│   │   └── BigFractionToLongGenerator.java
 │   ├── mappers/
-│   │   ├── IEmcMapper.java     映射器接口
-│   │   ├── CustomEmcMapper.java  配置/基线值 → setValueBefore
-│   │   └── CraftingMapper.java   Paper Recipe → addConversion
-│   └── diagnostics/
-│       └── EmcReport.java      覆盖率 / 孤岛 / 被跳过配方诊断
-├── core/managers/              Manager 生命周期（见 §4）
+│   │   ├── IEmcMapper.java
+│   │   ├── CustomEmcMapper.java         config custom-emc → setValueBefore
+│   │   └── CraftingMapper.java          Paper Recipe → addConversion
+│   ├── diagnostics/             EmcReport（阶段 6）
+│   └── managers/                Config / EmcGraph / Command / Display
 ├── implementation/
 │   └── RebarEMCPlugin.java     extends JavaPlugin implements RebarAddon
-├── integration/                 Rebar 物品适配（第一版先空壳）
+├── integration/                 Rebar 物品适配（后续）
 └── utils/
     ├── Debug.java
-    └── KeyUtil.java
+    └── Messages.java
 ```
 
 ## 4. Manager 划分（对照 construction-wand 的 IManager.setup/shutdown）

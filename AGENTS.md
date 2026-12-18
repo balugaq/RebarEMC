@@ -17,7 +17,7 @@
 | --- | --- |
 | 定位 | Paper 服务器插件，**Rebar addon**，在 Paper + Rebar 生态中重实现 ProjectE 的 EMC 价值图谱（配方图推导 + 原子物品基线值） |
 | 入口类 | `com.balugaq.rebaremc.implementation.RebarEMCPlugin`（`extends JavaPlugin implements RebarAddon`） |
-| 版本目标 | Java 25 工具链、编译基线 paper-api 1.21.8、Rebar 0.46.1-26.3、运行时测试目标 MC 26.3、`api-version: 1.21` |
+| 版本目标 | Java 25 工具链、编译基线 paper-api 1.21.8、Rebar 0.47.0-26.3、运行时测试目标 MC 26.3、`api-version: 1.21` |
 | 仓库策略 | 直接在 `master` 开发；主人已授权每完成一部分代码可直接 commit + push |
 | AI 职责范围 | 编写/修改功能代码、Bug 修复、构建/CI 维护、文档维护；每完成一个阶段或卡住时 QQ 通知主人并说明「我可以做什么」 |
 
@@ -27,15 +27,23 @@
 | --- | --- |
 | `com.balugaq.rebaremc.implementation.RebarEMCPlugin` | 主类：`onEnable()` 初始化各 Manager（先 `registerWithRebar()`）、`reload()` = `onDisable()+onEnable()`、`onDisable()` 逆序 `shutdown()`、`getDefaultLanguage()` 返回 `zh_CN` |
 | `com.balugaq.rebaremc.core.managers.IManager` | Manager 生命周期契约：`setup()` / `shutdown()` |
-| `core.managers.ConfigManager` | 加载 `config.yml` 到字段（`debug`、`enableDisplay`、`enableCraftingMapper`、`enableCustomEmcMapper`）；`loadConfig()` 独立读配置，`reload()` = `reloadConfig()+loadConfig()` |
-| `core.managers.EmcGraphManager` | 持有 EMC 图并提供 `getEmc(ItemStack): long`；**当前为占位实现（返回 0）**，图算法在阶段 5 填充 |
+| `core.managers.EmcGraphManager` | 持有 EMC 图并提供 `getEmc(ItemStack): long` / `hasEmc` / `getEmcMap`；`map()` 跑完整流水线：`SimpleGraphMapper(HiddenBigFractionArithmetic)` + `LongToBigFractionCollector` + `BigFractionToLongGenerator`，依次跑启用的 mapper（CustomEMC → Crafting），结果只保留 `ItemStackKey` 且值 >0 |
+| `core.managers.ConfigManager` | 加载 `config.yml` 到字段（`debug`、`enableDisplay`、`enableCraftingMapper`、`enableCustomEmcMapper`、`customEmc`）；`loadConfig()` 独立读配置，`reload()` = `reloadConfig()+loadConfig()` |
 | `core.managers.CommandManager` | ACF `PaperCommandManager` 注册/反注册（`shutdown()` 调 `unregisterCommands()` 防 reload 残留重复命令） |
 | `core.managers.DisplayManager` | 只 `clone()` 物品并在副本上追加 EMC Lore；发包拦截替换（不改真实物品）留待阶段 7 接入 |
 | `core.commands.RebarEMCCommands` | ACF 注解命令：`/rebaremc`（别名 `/remc`）、`/remc reload`（权限 `rebaremc.reload`） |
 | `utils.Debug` | 日志封装：`info` / `warning` / `severe`（含 `severe(Throwable)`）/ `debug`（用 `info` 实现且受 `debug` 开关控制）；logger 自带插件名前缀，不再手写 prefix |
 | `utils.Messages` | 多语言入口：翻译 key 常量（前缀 `rebaremc.message.`）、`translatable(...)`（RebarArgument + Component.translatable）、`render(locale, ...)`（`GlobalTranslator.render` 立即渲染） |
 
-> 规划中但尚未建类：`core` 图算法核心（`GraphMapper`/`MappingCollector` 等）、`core.mappers`、`core.diagnostics`、`api`、`integration` —— 设计见 `docs/architecture/emc-model.md` 与 `docs/architecture/tech-stack.md`。
+| `core.stack.EmcStack` / `ItemStackKey` / `FakeEmcStack` | EMC 图节点：`ItemStackKey`=Material+数据组件指纹（无组件按 Material 缓存，数量归一为 1）；`FakeEmcStack`=配方多选一候选集合的虚拟节点 |
+| `core.arithmetic.*` | 移植自 ProjectE（MIT 头）：`IValueArithmetic`、`FullBigFractionArithmetic`、`HiddenBigFractionArithmetic`（[0,1) 保留分数，>=1 截断） |
+| `core.collector.*` | 移植自 ProjectE（MIT 头）：`IMappingCollector`、`AbstractMappingCollector`、`MappingCollector`（Conversion 边存储）、`SimpleGraphMapper`（迭代松弛+取最小值+反刷归零）、`LongToBigFractionCollector` |
+| `core.generator.BigFractionToLongGenerator` | 移植自 ProjectE（MIT 头）：对内 BigFraction → 对外 long（向零截断，丢弃 ≤0/溢出） |
+| `core.mappers.IEmcMapper` | 映射器接口：`getName()` / `addMappings(IMappingCollector<EmcStack, Long>)` |
+| `core.mappers.CustomEmcMapper` | config `custom-emc` → `setValueBefore`（原子锚点）；键解析走 `Registry.MATERIAL` / `Material.matchMaterial` |
+| `core.mappers.CraftingMapper` | 扫描 `Bukkit.recipeIterator()`：合成(Shaped/Shapeless)/Cooking(熔炼/高炉/烟熏/营火)/切石/锻造(SmithingTransform) → `addConversion`；多选一候选建 `FakeEmcStack` 取最小；容器回收的 `getCraftingRemainingItem()` 以 -1 计入成本 |
+
+> 规划中但尚未建类：`core.diagnostics`（覆盖率/孤岛诊断）、`api`、`integration` —— 设计见 `docs/architecture/emc-model.md` 与 `docs/architecture/tech-stack.md`。
 
 ---
 
@@ -55,7 +63,7 @@
 - **CI**：
   - `.github/workflows/build.yml`：push/PR 到 `master` 触发，Temurin JDK 25，`chmod +x gradlew`，`./gradlew test` + `./gradlew clean build`，上传测试报告与 `RebarEMC` jar 产物；提交信息以 `[ci skip]` 开头可跳过。
   - `.github/workflows/release.yml`：`gradle.properties` / `build.gradle.kts` 变更或手动触发，从 `gradle.properties` 读 `version=`，无对应 `v<version>` tag 时构建并创建 GitHub Release。
-  - `.github/workflows/test-compatibility.yml`：默认矩阵仅 `26.3`（`DEFAULT_VERSIONS` 与 `workflow_dispatch` 默认值都需同步），预装 JDK 21 与 25（列表最后一项 25 为默认），下载 Rebar 0.46.1-26.3 到 `server/plugins/`，启动 Paper 并检查插件 `Enabling`/`Disabling`。
+  - `.github/workflows/test-compatibility.yml`：默认矩阵仅 `26.3`（`DEFAULT_VERSIONS` 与 `workflow_dispatch` 默认值都需同步），预装 JDK 21 与 25（列表最后一项 25 为默认），下载 Rebar 0.47.0-26.3 到 `server/plugins/`，启动 Paper 并检查插件 `Enabling`/`Disabling`。
   - `.github/dependabot.yml`：gradle 生态，`monthly`。
   - `.github/CODEOWNERS`：`* @balugaq`。
   - `gradlew` 的 git mode 必须保持 `100755`（Windows 提交会丢执行位，CI 会 `Permission denied` / exit 126）。

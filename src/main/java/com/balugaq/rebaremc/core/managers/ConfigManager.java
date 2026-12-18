@@ -17,8 +17,12 @@ package com.balugaq.rebaremc.core.managers;
 
 import com.balugaq.rebaremc.implementation.RebarEMCPlugin;
 import lombok.Getter;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.jspecify.annotations.NullMarked;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * 配置加载，缺省值补进 config.yml。
@@ -33,6 +37,7 @@ public class ConfigManager implements IManager {
     private boolean enableDisplay;
     private boolean enableCraftingMapper;
     private boolean enableCustomEmcMapper;
+    private Map<String, Long> customEmc = new LinkedHashMap<>();
 
     public ConfigManager(RebarEMCPlugin plugin) {
         this.plugin = plugin;
@@ -61,6 +66,18 @@ public class ConfigManager implements IManager {
         enableDisplay = config.getBoolean("display.enabled", true);
         enableCraftingMapper = config.getBoolean("mappers.crafting", true);
         enableCustomEmcMapper = config.getBoolean("mappers.custom-emc", true);
+        customEmc = readCustomEmc(config);
+    }
+
+    private static Map<String, Long> readCustomEmc(FileConfiguration config) {
+        Map<String, Long> result = new LinkedHashMap<>();
+        ConfigurationSection section = config.getConfigurationSection("custom-emc");
+        if (section != null) {
+            for (String key : section.getKeys(false)) {
+                result.put(key, section.getLong(key));
+            }
+        }
+        return result;
     }
 
     @Override

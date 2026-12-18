@@ -36,9 +36,8 @@ PE 真实做法是**内部用 `BigFraction`，对外 `long`**，不是全程 lon
 - `free` 的表示：分子 = `ProjectEAPI.FREE_ARITHMETIC_VALUE` 的负分数，`isFree()` 判定；推导结束时 `values.entrySet().removeIf(isFree)` 剔除。
 - `BigFractionToLongGenerator`：仅当分数 > 0 且截断后 `>0 && <= Long.MAX_VALUE` 才写入，否则丢弃。
 
-**主人已确认「默认 long」的含义** = 对外 API 是 `long`（与 PE `getStoredEmcValue` 返回 long 一致）。
-内部是否用分数是**实现细节**，第一版建议直接用 `long + 整数除法`（见 §7 取整风险），
-若精度不够再引入 `BigFraction`，对外契约不变。
+**主人已确认（2026-12-18「按 PE 的代码来」）**：对外 API 是 `long`（与 PE `getStoredEmcValue` 返回 long 一致），
+内部直接照搬 PE 的 `BigFraction` 分数算术（§7），对外截断成 long。
 
 ## 3. 节点模型：NormalizedSimpleStack → RebarItemKey
 
@@ -118,11 +117,12 @@ PE 没有显式 Tarjan/拓扑排序——环路由「取最小值 + 单调递减
 - `sum/count` 截断到底是向下还是四舍五入？PE 最终是 `numerator.divide(denominator)`（**向零截断**）。
 - 中间步骤取整可能让本应相等的配方产生 1 点偏差，进而被「取最小值」放大。
 
-**第一版对策**（保持对外 long）：
-- 严格照 PE：`add`/`mul` 用 long（注意 `Math.multiplyExact` 防溢出），`div` 用 `Math.floorDiv` 或向零截断并统一；
-- 每个 Conversion 的算术单独可配置（对标 PE `arithmeticForConversion`），为将来切分数留口子；
-- 写单测覆盖：环形配方、`1→9` 拆分配方、含负数（容器回收）配方、缺材料配方。
-- 精度不够时把内部算术换成 `BigFraction`（Java 自带 `java.math.BigInteger` 自己写轻量分数，避免引 Apache Commons Math），对外 long 契约不变。
+**最终决策（已落地，阶段 5）**：照搬 PE 的 `HiddenBigFractionArithmetic`
+（`commons-math3` 的 `BigFraction`，shade + relocate 到 `com.balugaq.shaded.math3`）：
+- `FullBigFractionArithmetic`：`add`/`mul`/`div` 全用有理数；`div` 时分母超 long → 结果归零；
+- `HiddenBigFractionArithmetic`：`div` 结果落在 `[0,1)` 时保留分数（如 1/9），`>=1` 时截掉小数部分；
+- `BigFractionToLongGenerator`：对外向零截断成 long，≤0 或超 long 的条目丢弃；
+- 单测 `SimpleGraphMapperTest` 覆盖：链式推导、多配方取最小值、孤岛阻断、固定值锚点不可覆盖、分数精度（1/9 × 9 = 1）、容器回收负数成本、环路收敛/无锚点不推导。
 
 PE 对溢出的态度（`FullBigFractionArithmetic.div:84`）：分母超 long → 结果归零；`BigFractionToLongGenerator`：结果 ≤0 或超 long → 丢弃。
 

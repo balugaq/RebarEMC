@@ -9,12 +9,12 @@
 | 项 | 版本 |
 | --- | --- |
 | 服务端 | Paper 26.3 |
-| 依赖插件 | Rebar 0.46.1-26.3（`plugin.yml` 中 `depend: [Rebar]`） |
+| 依赖插件 | Rebar 0.47.0-26.3（`plugin.yml` 中 `depend: [Rebar]`） |
 | Java | 25 |
 
 ## 安装
 
-1. 在服务端 `plugins/` 中安装 [Rebar](https://github.com/pylonmc/rebar) 0.46.1-26.3。
+1. 在服务端 `plugins/` 中安装 [Rebar](https://github.com/pylonmc/rebar) 0.47.0-26.3。
 2. 把构建产物 `build/libs/RebarEMC-0.1.0-SNAPSHOT.jar` 放入 `plugins/`。
 3. 启动服务端。
 
@@ -62,12 +62,12 @@ mappers:
 
 ## 兼容性
 
-`test-compatibility.yml` 默认只在 **Paper 26.3** + **Rebar 0.46.1-26.3** 环境下验证插件加载（手动触发 workflow 时可覆盖版本列表）。
+`test-compatibility.yml` 默认只在 **Paper 26.3** + **Rebar 0.47.0-26.3** 环境下验证插件加载（手动触发 workflow 时可覆盖版本列表）。
 
 ## 开发进度
 
-- 已完成：工程骨架、配置/日志/多语言/ACF 命令/显示骨架、GitHub 自动化。
-- 进行中：EMC 图推导内核（`EmcGraphManager` 目前为占位实现，`getEmc` 恒返回 0）。
+- 已完成：工程骨架、配置/日志/多语言/ACF 命令/显示骨架、GitHub 自动化、EMC 图推导内核（BigFraction 分数推导 + 迭代松弛 + 反刷归零 + 原版配方映射 + config 自定义 EMC 覆盖，附图算法单测）。
+- 进行中：原子基线表与诊断（阶段 6）、玩家功能（阶段 7）。
 - 设计文档：`docs/architecture/emc-model.md`、`docs/architecture/tech-stack.md`。
 
 ## 反馈
