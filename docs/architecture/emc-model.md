@@ -1,0 +1,145 @@
+# RebarEMC 价值图谱机制设计
+
+> 本文基于 ProjectE 官方源码（GitHub `sinkillerj/ProjectE`，分支 `mc1.21.1`）的 `moze_intel.projecte.emc` 包逐类核对后设计，
+> 不是二手描述的转述。文中「PE 源码」链接均指向该分支的真实文件。
+
+## 1. 核心数据流（对照 PE `EMCMappingHandler.map()`）
+
+PE 的一次完整映射是这条流水线：
+
+```
+清空缓存 emcMap
+  → 构造 HiddenBigFractionArithmetic（内部算术）
+  → 构造 SimpleGraphMapper（图推导器）
+  → 构造 LongToBigFractionCollector（把 long 输入适配成分数）
+  → [可选] DumpToFileCollector 包一层（调试导出）
+  → [可选] 读 pregenerated_emc.json（命中则跳过推导）
+  → 依次跑所有 IEMCMapper.addMappings()：
+        CustomEMCMapper   → setValueBefore（原子值/自定义值）
+        CraftingMapper    → addConversion（原版+模组配方）
+        TagMapper（最后） → 修正标签类节点
+  → finishCollection()
+  → BigFractionToLongGenerator.generateValues()（分数截断成 long）
+  → filterEMCMap（只留真实 NSSItem）
+  → updateEmcValues / fireEmcRemapEvent
+```
+
+**RebarEMC 的取舍**：第一版砍掉 `pregenerated_emc.json`（缓存）、`DumpToFileCollector`（调试导出）、`TagMapper`（标签修正），
+保留 CustomEMC、Crafting、图推导、截断四段。缓存是纯性能优化，第二版可加。
+
+## 2. 值类型：内部分数、对外 long
+
+PE 真实做法是**内部用 `BigFraction`，对外 `long`**，不是全程 long：
+
+- `HiddenBigFractionArithmetic`：`add`/`mul`/`div` 全用有理数，避免迭代中反复取整导致误差累积；
+  `div` 遇到分母 > `Long.MAX_VALUE` 直接归零（`FullBigFractionArithmetic.div`）。
+- `free` 的表示：分子 = `ProjectEAPI.FREE_ARITHMETIC_VALUE` 的负分数，`isFree()` 判定；推导结束时 `values.entrySet().removeIf(isFree)` 剔除。
+- `BigFractionToLongGenerator`：仅当分数 > 0 且截断后 `>0 && <= Long.MAX_VALUE` 才写入，否则丢弃。
+
+**主人已确认「默认 long」的含义** = 对外 API 是 `long`（与 PE `getStoredEmcValue` 返回 long 一致）。
+内部是否用分数是**实现细节**，第一版建议直接用 `long + 整数除法`（见 §7 取整风险），
+若精度不够再引入 `BigFraction`，对外契约不变。
+
+## 3. 节点模型：NormalizedSimpleStack → RebarItemKey
+
+PE 的节点是 `NormalizedSimpleStack`，最常用实现 `NSSItem`（物品 + NBT/组件）。
+`ItemInfo.fromNSS` 反向把节点还原成可查表物品。
+
+**RebarEMC 对应设计**：
+- 节点抽象 `EmcStack`（接口），第一版实现 `ItemStackKey`（Material + DataComponent/NBT 指纹 + 数量归一化）。
+- 数量不进节点身份——数量进 `Object2IntMap` 的 value（PE 的 `ingredientsWithAmount`），
+  这是 PE `NSSItem.createItem(stack)` 忽略 stack count 的做法（`BaseRecipeTypeMapper.addIngredient` 只 mergeInt 1）。
+- Rebar 物品若需要特殊 EMC（带组件），第二版加 `ComponentProcessor` 扩展点（对标 PE `emc/components/processor/*`）。
+
+## 4. 边模型：Conversion（配方 → 转换关系）
+
+PE 的 `MappingCollector.Conversion` 结构（`MappingCollector.java:131`）：
+- `output: T` + `outnumber: int`（产物及数量）
+- `ingredientsWithAmount: Object2IntMap<T>`（材料→数量，过滤掉 amount=0）
+- `arithmeticForConversion`（该转换用什么算术，通常同全局）
+- `value: V`（转换自带的固定成本，通常 ZERO）
+
+构造一个转换 = `addConversion(outnumber, output, ingredientsWithAmount, arithmetic)`。
+语义：`sum(ingredientValue × amount) / outnumber = outputValue`。
+
+**配方 → 边的映射**（PE `BaseRecipeTypeMapper.handleRecipe`，`CraftingMapper` 调度）：
+- 遍历所有 `RecipeType`，每个类型按优先级挑 `IRecipeTypeMapper` 处理；
+- 输出为空 / 特殊配方（`crafting remaining`/`container item`）做特殊处理：
+  `addIngredient` 里把 `getCraftingRemainingItem` 以 **-1** 计入材料（桶、瓶的回收），这是容易被忽略的细节；
+- 多材料候选（tag / 任意之一）用 `NSSFake` 虚拟节点 + fake group 处理——第一版可跳过，遇到就记「跳过」诊断。
+- **FallbackRecipeTypeMapper**（`priority = Integer.MIN_VALUE`）：`canHandle()` 恒 true，
+  但 `handleRecipe` 只认 `CraftingRecipe | AbstractCookingRecipe | SingleItemRecipe | SmithingTransformRecipe | SmithingTrimRecipe`，
+  用于兜底「模组继承原版配方类」的情况。RebarEMC 直接对 Bukkit `Recipe` 接口做 `instanceof` 分支即可。
+
+**RebarEMC 第一版支持的配方类型**（Paper `Recipe` 子类）：
+`ShapedRecipe` / `ShapelessRecipe`（合成）、`FurnaceRecipe`（熔炼）、`BlastingRecipe`（高炉）、
+`SmokingRecipe`（烟熏）、`SmithingTransformRecipe`（锻造）。`Campfire`/`Stonecutting` 若 API 可得一并纳入。
+
+## 5. 图推导算法（PE `SimpleGraphMapper.generateValues`）
+
+这是整个系统的心脏，逐条复刻：
+
+1. **初始 changedValues** = `fixValueBeforeInherit`（原子值/自定义值）。
+2. **内层松弛循环**：对 changedValues 里每个 `(key, value)`，若 `canOverride(key, value)` 且 `updateMapWithMinimum(values, key, value)` 成功
+   （新值比已存值小才更新——**取最小值**语义），则遍历 `usedIn.get(key)`：
+   - 对每个用到 key 的 Conversion，算 `valueForConversion`（材料成本和）
+   - `/ outnumber` 得候选产物值，若 `>0 or free` 且比现有值小 → 放入 `nextChangedValues`。
+3. **外层反刷扫描**：遍历 `conversionsFor`，对每个产物取所有 Conversion 的最小值 `minConversionValue`；
+   若发现 `产物既有值 resultValueActual > 材料成本 ingredientValue`（`isLessThan(resultValueConversion, resultValueActual)`），
+   判定为 **EMC Exploit**（刷值漏洞），把该产物强制归零并重新入队。
+   若某产物已无有效转换（所有材料缺值/为零），也归零。
+4. **收敛**：`while (changedValues not empty)` 内外双层，直到没有更小值产生。
+5. **收尾**：`values.putAll(fixValueAfterInherit)`（最终覆盖）、`removeIf(isFree)`（剔除免费节点）。
+
+`valueForConversionUnsafe`（`:237`）的关键防呆：**任一材料缺值或值为 0 → 整条转换返回 ZERO**（不产生推导），
+这正是「孤岛材料阻断传播」的代码实现；全材料 free → 返回 free。
+
+### 环路处理
+PE 没有显式 Tarjan/拓扑排序——环路由「取最小值 + 单调递减 + 反刷归零」自然收敛：
+环上若有外部原子值注入，值会沿环传播直到不再变小；若无外部锚点，环上节点材料互缺值 → 全 ZERO 被剔除。
+第一版照此实现，无需单独写环检测。
+
+## 6. 优先级链与固定值
+
+| 层 | PE API | 语义 | RebarEMC 对应 |
+| --- | --- | --- | --- |
+| 原子/配置值 | `setValueBefore(item, value)` | 推导前注入，`OVERWRITE_FIXED_VALUES=false` 时不可被推导覆盖 | 内置基线表 + config 覆盖值 |
+| 推导值 | `addConversion(...)` → `generateValues()` | 迭代松弛产生 | 图推导产生 |
+| 最终覆盖 | `setValueAfter(item, value)` | 推导结束后强制写入 | config `override`（最终兜底） |
+| 强制转换 | `setValueFromConversion` | 覆盖该物品所有其他转换（如配方替换） | 第二版 |
+
+**优先级链**（低→高）：推导值 < 原子基线 < `setValueAfter` 覆盖。
+`canOverride()` 逻辑（`SimpleGraphMapper.java:49`）：若 `fixValueBeforeInherit` 已设且 ≠ 推导值，推导不能覆盖它——**原子值在推导中是硬锚点**。
+
+## 7. 取整风险与对策
+
+**风险**：PE 用 `BigFraction` 就是为了应对 `1 铁锭 → 9 铁粒` 这类除法产生的小数，
+迭代中若每步取整会累积误差。直接用 `long + 整数除法` 可能出现：
+- `sum/count` 截断到底是向下还是四舍五入？PE 最终是 `numerator.divide(denominator)`（**向零截断**）。
+- 中间步骤取整可能让本应相等的配方产生 1 点偏差，进而被「取最小值」放大。
+
+**第一版对策**（保持对外 long）：
+- 严格照 PE：`add`/`mul` 用 long（注意 `Math.multiplyExact` 防溢出），`div` 用 `Math.floorDiv` 或向零截断并统一；
+- 每个 Conversion 的算术单独可配置（对标 PE `arithmeticForConversion`），为将来切分数留口子；
+- 写单测覆盖：环形配方、`1→9` 拆分配方、含负数（容器回收）配方、缺材料配方。
+- 精度不够时把内部算术换成 `BigFraction`（Java 自带 `java.math.BigInteger` 自己写轻量分数，避免引 Apache Commons Math），对外 long 契约不变。
+
+PE 对溢出的态度（`FullBigFractionArithmetic.div:84`）：分母超 long → 结果归零；`BigFractionToLongGenerator`：结果 ≤0 或超 long → 丢弃。
+
+## 8. 安全锁（防刷）
+
+PE 的安全不是单点配置，而是三道机制叠加：
+1. **无值材料阻断**：`valueForConversionUnsafe` 中材料缺值 → 转换作废（§5）。
+2. **产物 > 成本归零**：`isLessThan` 检测 + `changedValues.put(output, ZERO)`（§5 步骤 3）。
+3. **创造/无配方物品**：PE 的 `RawMaterialsBlacklistMapper` / `OreBlacklistMapper` 把特定物品排除；
+   RebarEMC 第一版对 `ItemStack.EMPTY`、创造专属物品、无任何配方且无基线值的物品 → 记 1 EMC 或不产出。
+
+## 9. RebarEMC 第一版范围界定（明确不做）
+
+- ❌ `pregenerated_emc.json` 缓存（纯性能，第二版）
+- ❌ `TagMapper` 标签修正（需要标签 EMC 语义，第二版）
+- ❌ `DumpToFileCollector` 调试导出（可选命令输出替代）
+- ❌ `components/*` 数据组件处理器（NBT/附魔/药水等，第二版按需）
+- ❌ `customConversions/*` 数据包 JSON（第二版，先做 config）
+- ❌ 对外 API（阶段 8）
+- ✅ 内置原子基线（对齐 PE 官方值）+ config 覆盖 + 原版/Rebar 配方映射 + 迭代推导 + 反刷 + 诊断输出
