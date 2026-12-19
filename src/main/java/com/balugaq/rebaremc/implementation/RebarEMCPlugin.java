@@ -19,6 +19,7 @@ import com.balugaq.rebaremc.core.managers.CommandManager;
 import com.balugaq.rebaremc.core.managers.ConfigManager;
 import com.balugaq.rebaremc.core.managers.EmcGraphManager;
 import com.balugaq.rebaremc.core.managers.DisplayManager;
+import com.balugaq.rebaremc.core.managers.TransmutationManager;
 import com.balugaq.rebaremc.utils.Debug;
 import io.github.pylonmc.rebar.addon.RebarAddon;
 import lombok.Getter;
@@ -42,6 +43,7 @@ public class RebarEMCPlugin extends JavaPlugin implements RebarAddon {
     private @Getter EmcGraphManager emcGraphManager;
     private @Getter CommandManager commandManager;
     private @Getter DisplayManager displayManager;
+    private @Getter TransmutationManager transmutationManager;
 
     @Override
     public void onEnable() {
@@ -56,6 +58,10 @@ public class RebarEMCPlugin extends JavaPlugin implements RebarAddon {
         Debug.info("Building EMC graph");
         emcGraphManager = new EmcGraphManager(this);
         emcGraphManager.setup();
+
+        Debug.info("Loading transmutation manager");
+        transmutationManager = new TransmutationManager(this);
+        transmutationManager.setup();
 
         Debug.info("Registering commands");
         commandManager = new CommandManager(this);
@@ -78,6 +84,7 @@ public class RebarEMCPlugin extends JavaPlugin implements RebarAddon {
     public void onDisable() {
         if (displayManager != null) displayManager.shutdown();
         if (commandManager != null) commandManager.shutdown();
+        if (transmutationManager != null) transmutationManager.shutdown();
         if (emcGraphManager != null) emcGraphManager.shutdown();
         if (configManager != null) configManager.shutdown();
         Debug.info("Disabled RebarEMC!");

@@ -7,6 +7,14 @@ display:
   # 是否在物品 Lore / 悬停提示显示 EMC
   enabled: true
 
+transmutation:
+  # 是否启用玩家转化桌（/remc transmute，存储 EMC 并取出物品）
+  enabled: true
+  # 每位玩家可存储的 EMC 上限；<=0 表示不设上限
+  max-emc: 1000000000
+  # true: 必须先将物品转化为 EMC 学习后才能取出；false: 所有有 EMC 的物品都可直接取出
+  require-learned: true
+
 mappers:
   # 是否加载内置原子值基线表（ProjectE 官方锚点，见 jar 内 emc/vanilla-baseline.yml）
   baseline: true

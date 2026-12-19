@@ -38,6 +38,9 @@ public class ConfigManager implements IManager {
     private boolean enableBaselineMapper;
     private boolean enableCraftingMapper;
     private boolean enableCustomEmcMapper;
+    private boolean enableTransmutation;
+    private long transmutationMaxEmc;
+    private boolean transmutationRequireLearned;
     private Map<String, Long> customEmc = new LinkedHashMap<>();
 
     public ConfigManager(RebarEMCPlugin plugin) {
@@ -68,6 +71,9 @@ public class ConfigManager implements IManager {
         enableBaselineMapper = config.getBoolean("mappers.baseline", true);
         enableCraftingMapper = config.getBoolean("mappers.crafting", true);
         enableCustomEmcMapper = config.getBoolean("mappers.custom-emc", true);
+        enableTransmutation = config.getBoolean("transmutation.enabled", true);
+        transmutationMaxEmc = config.getLong("transmutation.max-emc", 1_000_000_000L);
+        transmutationRequireLearned = config.getBoolean("transmutation.require-learned", true);
         customEmc = readCustomEmc(config);
     }
 

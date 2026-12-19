@@ -24,6 +24,9 @@ import co.aikar.commands.annotation.Description;
 import co.aikar.commands.annotation.Optional;
 import co.aikar.commands.annotation.Subcommand;
 import com.balugaq.rebaremc.core.diagnostics.EmcDiagnostics;
+import com.balugaq.rebaremc.core.gui.TransmutationFeedback;
+import com.balugaq.rebaremc.core.gui.TransmutationGui;
+import com.balugaq.rebaremc.core.managers.TransmutationManager;
 import com.balugaq.rebaremc.implementation.RebarEMCPlugin;
 import com.balugaq.rebaremc.utils.Debug;
 import com.balugaq.rebaremc.utils.Materials;
@@ -55,7 +58,7 @@ public class RebarEMCCommands extends BaseCommand {
     @CatchUnknown
     @Description("Show RebarEMC command help")
     public void onHelp(CommandSender sender) {
-        sender.sendMessage(Component.text("RebarEMC - /remc query [item] | /remc reload | /remc diagnose [unmapped|skipped]"));
+        sender.sendMessage(Component.text("RebarEMC - /remc query [item] | /remc transmute | /remc burn | /remc take <item> [amount] | /remc balance | /remc reload | /remc diagnose [unmapped|skipped]"));
     }
 
     @Subcommand("query")
@@ -95,6 +98,82 @@ public class RebarEMCCommands extends BaseCommand {
         int amount = Math.max(1, stack.getAmount());
         sender.sendMessage(Messages.render(locale, Messages.KEY_QUERY_RESULT,
                 "item", name, "value", emc, "amount", amount, "total", emc * amount));
+    }
+
+    @Subcommand("transmute")
+    @Description("Open the transmutation table")
+    public void onTransmute(CommandSender sender) {
+        Locale locale = localeOf(sender);
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(Messages.render(locale, Messages.KEY_TRANSMUTE_PLAYER_ONLY));
+            return;
+        }
+        TransmutationManager manager = RebarEMCPlugin.getInstance().getTransmutationManager();
+        if (manager == null || !manager.isEnabled()) {
+            sender.sendMessage(Messages.render(locale, Messages.KEY_TRANSMUTE_DISABLED));
+            return;
+        }
+        TransmutationGui.open(player);
+    }
+
+    @Subcommand("burn")
+    @Description("Transmute the held item into stored EMC and learn it")
+    public void onBurn(CommandSender sender) {
+        Locale locale = localeOf(sender);
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(Messages.render(locale, Messages.KEY_TRANSMUTE_PLAYER_ONLY));
+            return;
+        }
+        TransmutationManager manager = RebarEMCPlugin.getInstance().getTransmutationManager();
+        if (manager == null || !manager.isEnabled()) {
+            sender.sendMessage(Messages.render(locale, Messages.KEY_TRANSMUTE_DISABLED));
+            return;
+        }
+        TransmutationFeedback.sendBurn(player, manager.burnHeld(player));
+    }
+
+    @Subcommand("take")
+    @Description("Take items from stored EMC")
+    public void onTake(CommandSender sender, String item, @Optional @Nullable Integer amount) {
+        Locale locale = localeOf(sender);
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(Messages.render(locale, Messages.KEY_TRANSMUTE_PLAYER_ONLY));
+            return;
+        }
+        TransmutationManager manager = RebarEMCPlugin.getInstance().getTransmutationManager();
+        if (manager == null || !manager.isEnabled()) {
+            sender.sendMessage(Messages.render(locale, Messages.KEY_TRANSMUTE_DISABLED));
+            return;
+        }
+        Material material = Materials.resolve(item);
+        if (material == null || !material.isItem() || material.isAir()) {
+            sender.sendMessage(Messages.render(locale, Messages.KEY_TRANSMUTE_TAKE_UNKNOWN_ITEM, "item", item));
+            return;
+        }
+        int requested = amount == null ? 1 : amount;
+        if (requested <= 0) {
+            sender.sendMessage(Messages.render(locale, Messages.KEY_TRANSMUTE_TAKE_INVALID_AMOUNT, "amount", requested));
+            return;
+        }
+        TransmutationFeedback.sendTake(player, manager.take(player, new ItemStack(material), requested));
+    }
+
+    @Subcommand("balance")
+    @Description("Show stored transmutation EMC balance")
+    public void onBalance(CommandSender sender) {
+        Locale locale = localeOf(sender);
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(Messages.render(locale, Messages.KEY_TRANSMUTE_PLAYER_ONLY));
+            return;
+        }
+        TransmutationManager manager = RebarEMCPlugin.getInstance().getTransmutationManager();
+        if (manager == null || !manager.isEnabled()) {
+            sender.sendMessage(Messages.render(locale, Messages.KEY_TRANSMUTE_DISABLED));
+            return;
+        }
+        sender.sendMessage(Messages.render(locale, Messages.KEY_TRANSMUTE_BALANCE,
+                "emc", manager.getStoredEmc(player.getUniqueId()),
+                "learned", manager.getLearnedCount(player.getUniqueId())));
     }
 
     @Subcommand("reload")

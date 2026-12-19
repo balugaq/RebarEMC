@@ -62,7 +62,10 @@ com.balugaq.rebaremc
 │   │   ├── NmsBridge.java           反射桥接 Paper 26.3 出战包与 CraftItemStack
 │   │   ├── PacketDisplayHandler.java Netty ChannelDuplexHandler
 │   │   └── PacketDisplayService.java 按玩家注册/反注册与降级
-│   └── managers/                Config / EmcGraph / Command / Display
+│   ├── gui/                     转化桌 GUI（invui 由 Rebar 运行时提供，不 shade）
+│   │   ├── TransmutationGui.java    PagedGui：余额 / 转化按钮 / 已学习物品列表
+│   │   └── TransmutationFeedback.java 转化与取出的本地化反馈
+│   └── managers/                Config / EmcGraph / Transmutation / Command / Display
 ├── implementation/
 │   └── RebarEMCPlugin.java     extends JavaPlugin implements RebarAddon
 ├── integration/                 Rebar 物品适配（后续）
@@ -81,8 +84,9 @@ com.balugaq.rebaremc
 | `ConfigManager` | 加载 config.yml（debug、启用的 mapper、原子值覆盖、安全锁策略） | 1 |
 | `EmcGraphManager` | 持有 GraphMapper + 最终 emcMap，编排 map() 流水线；提供 `getEmc(ItemStack): long` | 2 |
 | `RecipeManager` | 扫描 Paper RecipeManager，喂给 CraftingMapper | 阶段 5 再建类（当前扫描逻辑计划并入 EmcGraphManager 流水线） |
-| `CommandManager` | ACF 命令注册（`/rebaremc`、`/remc`、`/remc query [物品ID]`、`/remc reload`、`/remc diagnose`） | 3 |
+| `CommandManager` | ACF 命令注册（`/rebaremc`、`/remc`、`/remc query [物品ID]`、`/remc transmute`/`burn`/`take`/`balance`、`/remc reload`、`/remc diagnose`） | 3 |
 | `DisplayManager` | EMC Lore 显示：监听加入/退出挂出站封包拦截（`PacketDisplayService` + Netty `PacketDisplayHandler`），在物品副本上追加 Lore | 4 |
+| `TransmutationManager` | 玩家转化状态（存储 EMC + 已学习物品）与 `data/transmutation.yml` 持久化；燃烧/取出交易逻辑；启动时探测 invui 可见性 | 3（位于 EmcGraph 之后、Command 之前） |
 
 `shutdown()` 里逆序清理；`reload()` = `onDisable() + onEnable()`（照 construction-wand）。
 

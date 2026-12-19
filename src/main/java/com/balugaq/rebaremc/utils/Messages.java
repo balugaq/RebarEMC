@@ -57,6 +57,42 @@ public final class Messages {
     public static final String KEY_QUERY_RESULT = PREFIX + "query.result";
     public static final String KEY_QUERY_NO_EMC = PREFIX + "query.no-emc";
 
+    public static final String KEY_TRANSMUTE_DISABLED = PREFIX + "transmute.disabled";
+    public static final String KEY_TRANSMUTE_PLAYER_ONLY = PREFIX + "transmute.player-only";
+    public static final String KEY_TRANSMUTE_BALANCE = PREFIX + "transmute.balance";
+    public static final String KEY_TRANSMUTE_BURN_SUCCESS = PREFIX + "transmute.burn-success";
+    public static final String KEY_TRANSMUTE_BURN_EMPTY_HAND = PREFIX + "transmute.burn-empty-hand";
+    public static final String KEY_TRANSMUTE_BURN_NO_EMC = PREFIX + "transmute.burn-no-emc";
+    public static final String KEY_TRANSMUTE_BURN_FULL = PREFIX + "transmute.burn-full";
+    public static final String KEY_TRANSMUTE_TAKE_SUCCESS = PREFIX + "transmute.take-success";
+    public static final String KEY_TRANSMUTE_TAKE_NOT_LEARNED = PREFIX + "transmute.take-not-learned";
+    public static final String KEY_TRANSMUTE_TAKE_NO_EMC = PREFIX + "transmute.take-no-emc";
+    public static final String KEY_TRANSMUTE_TAKE_INSUFFICIENT = PREFIX + "transmute.take-insufficient";
+    public static final String KEY_TRANSMUTE_TAKE_UNKNOWN_ITEM = PREFIX + "transmute.take-unknown-item";
+    public static final String KEY_TRANSMUTE_TAKE_INVALID_AMOUNT = PREFIX + "transmute.take-invalid-amount";
+
+    public static final String KEY_GUI_TITLE = PREFIX + "transmute.gui.title";
+    public static final String KEY_GUI_BALANCE_NAME = PREFIX + "transmute.gui.balance-name";
+    public static final String KEY_GUI_BALANCE_EMC = PREFIX + "transmute.gui.balance-emc";
+    public static final String KEY_GUI_BALANCE_LEARNED = PREFIX + "transmute.gui.balance-learned";
+    public static final String KEY_GUI_BURN_NAME = PREFIX + "transmute.gui.burn-name";
+    public static final String KEY_GUI_BURN_LORE_EMPTY = PREFIX + "transmute.gui.burn-lore-empty";
+    public static final String KEY_GUI_BURN_LORE_HAND = PREFIX + "transmute.gui.burn-lore-hand";
+    public static final String KEY_GUI_BURN_LORE_VALUE = PREFIX + "transmute.gui.burn-lore-value";
+    public static final String KEY_GUI_BURN_LORE_TOTAL = PREFIX + "transmute.gui.burn-lore-total";
+    public static final String KEY_GUI_BURN_LORE_NO_EMC = PREFIX + "transmute.gui.burn-lore-no-emc";
+    public static final String KEY_GUI_BURN_LORE_HINT = PREFIX + "transmute.gui.burn-lore-hint";
+    public static final String KEY_GUI_ITEM_LORE_VALUE = PREFIX + "transmute.gui.item-lore-value";
+    public static final String KEY_GUI_ITEM_LORE_LEFT = PREFIX + "transmute.gui.item-lore-left";
+    public static final String KEY_GUI_ITEM_LORE_RIGHT = PREFIX + "transmute.gui.item-lore-right";
+    public static final String KEY_GUI_ITEM_LORE_SHIFT = PREFIX + "transmute.gui.item-lore-shift";
+    public static final String KEY_GUI_ITEM_LORE_LOCKED = PREFIX + "transmute.gui.item-lore-locked";
+    public static final String KEY_GUI_INFO_NAME = PREFIX + "transmute.gui.info-name";
+    public static final String KEY_GUI_INFO_LORE_1 = PREFIX + "transmute.gui.info-lore-1";
+    public static final String KEY_GUI_INFO_LORE_2 = PREFIX + "transmute.gui.info-lore-2";
+    public static final String KEY_GUI_INFO_LORE_3 = PREFIX + "transmute.gui.info-lore-3";
+    public static final String KEY_GUI_INFO_LORE_4 = PREFIX + "transmute.gui.info-lore-4";
+
     private Messages() {
     }
 

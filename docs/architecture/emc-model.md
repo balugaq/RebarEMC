@@ -198,7 +198,21 @@ custom-emc:
 - **降级**：NMS 反射桥接初始化失败只告警并关闭发包显示（插件其它功能不受影响）；单个包重写异常一律原包直发，玩家不掉线。
 - **已知未覆盖（后续要补）**：村民交易报价/配方书展示包；客户端点击包（`ServerboundContainerClickPacket`）的哈希校正（服务端会按需自动回发槽位，不致命但可能有闪烁/重同步）；组件级 EMC 区分（当前 `ItemStackKey` 已按组件指纹查值，但 Lore 追加不区分附魔等变体）。
 
-### 11.3 已知待补（主人 2026-12-19 明确先记着、后续再补）
+### 11.3 转化交互（阶段 7.3 落地）
+
+- **形态**：第一版不做实体方块，用 `/remc transmute` 打开 invui 转化桌界面（invui 由 Rebar 运行时库加载器提供，不额外 shade）。
+- **玩家状态**（`TransmutationManager`，落盘 `data/transmutation.yml`）：
+  - `emc`：已存储 EMC（long，`transmutation.max-emc` 封顶，≤0 不设上限）；
+  - `learned`：已学习物品原型（`ItemStack` 序列化为 Base64 列表，按 `ItemStackKey` 去重；保留组件以支持带 NBT 的物品）。
+- **操作**：
+  - 转化（燃烧）：`/remc burn` 或界面按钮把主手整组物品转成 EMC；存储空间不足时返回 `STORAGE_FULL` 且**不消耗物品**；成功后学习该物品原型。EMC 乘法做防溢出饱和处理。
+  - 取出：界面列表左键 1 个 / 右键 16 个 / Shift+左键一组；`/remc take <物品ID> [数量]`（超过单组上限按单组截断）。依次校验开关、EMC 存在、`require-learned` 学习记录、余额；扣费后放入背包，放不下的掉落在玩家位置。
+- **界面**（`core.gui.TransmutationGui`，PagedGui 6×9）：第 0 行显示余额（绿宝石）、转化按钮（熔炉，动态显示主手物品与价值）、说明（书）；第 1–4 行为分页内容区；第 5 行翻页按钮用 Rebar `GuiItems.pageNext/pagePrevious`。`require-learned: true` 时内容为已学习物品，`false` 时列出 emcMap 中全部无组件的纯物品。条目按 EMC 降序、Material 名排序。
+- **反馈**：`TransmutationFeedback` 统一做本地化提示（成功走 actionbar，失败走聊天栏）；中英文文案在 `lang/{zh_CN,en}.yml` 的 `message.transmute.*` 与 `message.transmute.gui.*`。
+- **降级**：启动时探测 invui/Window/GuiItems 类是否可见，不可见只告警（GUI 不可用，`/remc burn|take|balance` 仍可用）。
+- **已知未覆盖**：物理方块形态/合成配方、带组件物品的界面重建展示（已学习列表按原型展示，不走组件渲染）、批量取出跨多组背包的预检查（背包满时直接掉落）、GUI 内直接放入真实物品的拖放交互。
+
+### 11.4 已知待补（主人 2026-12-19 明确先记着、后续再补）
 
 - 配方映射：CI 26.3 实测 `CraftingMapper` 有 633 条未支持/未处理配方；物品覆盖 878/1657（779 个无 EMC 物品）。
 - 兼容性：只验证 Paper 26.3 + Rebar 0.47.0-26.3，不做多版本矩阵；内部类反射仅保证 26.3 可用。

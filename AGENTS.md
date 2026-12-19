@@ -28,13 +28,16 @@
 | `com.balugaq.rebaremc.implementation.RebarEMCPlugin` | 主类：`onEnable()` 初始化各 Manager（先 `registerWithRebar()`）、`reload()` = `onDisable()+onEnable()`、`onDisable()` 逆序 `shutdown()`、`getDefaultLanguage()` 返回 `zh_CN` |
 | `com.balugaq.rebaremc.core.managers.IManager` | Manager 生命周期契约：`setup()` / `shutdown()` |
 | `core.managers.EmcGraphManager` | 持有 EMC 图并提供 `getEmc(ItemStack): long` / `hasEmc` / `getEmcMap` / `getDiagnostics`；`map()` 跑完整流水线：`SimpleGraphMapper(HiddenBigFractionArithmetic)` + `LongToBigFractionCollector` + `BigFractionToLongGenerator`，依次跑启用的 mapper（Baseline → Crafting → CustomEMC），结果只保留 `ItemStackKey` 且值 >0，并生成诊断快照 `EmcDiagnostics` |
-| `core.managers.ConfigManager` | 加载 `config.yml` 到字段（`debug`、`enableDisplay`、`enableBaselineMapper`、`enableCraftingMapper`、`enableCustomEmcMapper`、`customEmc`）；`loadConfig()` 独立读配置，`reload()` = `reloadConfig()+loadConfig()` |
+| `core.managers.ConfigManager` | 加载 `config.yml` 到字段（`debug`、`enableDisplay`、`enableBaselineMapper`、`enableCraftingMapper`、`enableCustomEmcMapper`、`enableTransmutation`、`transmutationMaxEmc`、`transmutationRequireLearned`、`customEmc`）；`loadConfig()` 独立读配置，`reload()` = `reloadConfig()+loadConfig()` |
 | `core.managers.CommandManager` | ACF `PaperCommandManager` 注册/反注册（`shutdown()` 调 `unregisterCommands()` 防 reload 残留重复命令） |
 | `core.managers.DisplayManager` | EMC 显示：监听玩家加入/退出，经 `PacketDisplayService` 为每个连接挂出站封包处理器，在物品副本上追加 EMC Lore（不改真实物品）；`decorate` 返回带 Lore 副本，`decorateForDisplay` 供封包路径使用（无 EMC 返回 null） |
+| `core.managers.TransmutationManager` | 玩家转化状态（每人已存储 EMC + 已学习物品原型），数据落盘 `data/transmutation.yml`；`burnHeld(Player)` 把主手整组转为 EMC 并学习，`take(Player, ItemStack, int)` 扣 EMC 取物；上限 `transmutation.max-emc`、`require-learned` 控制取出是否需先学习；启动时探测 invui 类可见性（不可见只告警，CLI 功能不受影响） |
+| `core.gui.TransmutationGui` | invui 分页转化桌界面：余额、转化手持物品按钮、说明按钮、已学习物品列表（左键 1 / 右键 16 / Shift+左键一组）；invui 由 Rebar 运行时库加载器提供，**不 shade、不打进 jar** |
+| `core.gui.TransmutationFeedback` | 转化/取出的本地化反馈（actionbar 成功提示、聊天栏失败提示），GUI 与命令共用 |
 | `core.display.NmsBridge` | 反射桥接 Paper 26.3（Mojang 映射运行时）内部类：定位玩家 Channel；重写出战包（ContainerSetContent/Slot、SetCursorItem、SetPlayerInventory、SetEquipment、Bundle、SetEntityData）里的物品为带 Lore 的新 NMS 副本 |
 | `core.display.PacketDisplayHandler` | Netty `ChannelDuplexHandler`，注册在 `packet_handler` 之前的 `rebaremc_display` 位置；任何异常只降级为原包直发 |
 | `core.display.PacketDisplayService` | 按玩家 UUID 维护封包处理器注册/反注册；NMS 反射初始化失败时整体降级（`isAvailable() == false`） |
-| `core.commands.RebarEMCCommands` | ACF 注解命令：`/rebaremc`（别名 `/remc`）、`/remc query [物品ID]`（查手持物品或指定物品的 EMC/数量/总值）、`/remc reload`（权限 `rebaremc.reload`）、`/remc diagnose [unmapped\|skipped]`（权限 `rebaremc.diagnose`） |
+| `core.commands.RebarEMCCommands` | ACF 注解命令：`/rebaremc`（别名 `/remc`）、`/remc query [物品ID]`、`/remc transmute`（打开转化桌 GUI）、`/remc burn`（转化主手物品）、`/remc take <物品ID> [数量]`、`/remc balance`、`/remc reload`（权限 `rebaremc.reload`）、`/remc diagnose [unmapped\|skipped]`（权限 `rebaremc.diagnose`） |
 | `utils.Debug` | 日志封装：`info` / `warning` / `severe`（含 `severe(Throwable)`）/ `debug`（用 `info` 实现且受 `debug` 开关控制）；logger 自带插件名前缀，不再手写 prefix |
 | `utils.Messages` | 多语言入口：翻译 key 常量（前缀 `rebaremc.message.`）、`translatable(...)`（RebarArgument + Component.translatable）、`render(locale, ...)`（`GlobalTranslator.render` 立即渲染） |
 | `utils.Materials` | 物品键与物品标签解析：`resolve(String)` 支持 `minecraft:id` / Bukkit 枚举名，`resolveItemTag(String)` 通过 `Bukkit.getTag(Tag.REGISTRY_ITEMS, ...)` 展开物品标签（接受 `#` 前缀） |
@@ -56,7 +59,7 @@
 ## 2. 技术栈与项目结构（事实核对）
 
 - **构建**：Gradle Kotlin DSL（`build.gradle.kts`）+ version catalog（`gradle/libs.versions.toml`）+ Shadow 插件；产物 `build/libs/RebarEMC-<version>.jar`（fat jar）。
-  - 依赖：`paper-api`（compileOnly）、`rebar`（compileOnly）、`netty-transport`（compileOnly，出站封包拦截；运行时由 Paper 提供）、`commons-math3`（implementation，`BigFraction` 分数算术）、`acf-paper`（implementation，ACF 命令框架）、`lombok`、`jspecify`、`junit-jupiter`。
+  - 依赖：`paper-api`（compileOnly）、`rebar`（compileOnly）、`netty-transport`（compileOnly，出站封包拦截；运行时由 Paper 提供）、`commons-math3`（implementation，`BigFraction` 分数算术）、`acf-paper`（implementation，ACF 命令框架）、`lombok`、`jspecify`、`junit-jupiter`。转化桌 GUI 使用 Rebar 运行时携带的 invui（编译期经 rebar 传递依赖可见，运行期由 Rebar 库加载器提供，不单独声明/不 shade）。
   - relocation：`org.apache.commons.math3` → `com.balugaq.shaded.math3`；`co.aikar.commands` → `com.balugaq.rebaremc.libraries.acf.commands`；`co.aikar.locales` → `com.balugaq.rebaremc.libraries.acf.locales`。
   - 仓库：`mavenCentral()`、`repo.papermc.io`、`repo.xenondevs.xyz/releases`（rebar 的传递依赖 invui 只在此仓库）、`jitpack.io`（rebar）、`repo.aikar.co`（ACF）。
 - **Java 版本**：`java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }`，**不设** `options.release`（invui 2.5.1 要求 JVM 25，设 `release=21` 会触发版本门禁失败）；编译额外加 `-parameters`（ACF Syntax 需要）。`settings.gradle.kts` 启用 foojay resolver 供 CI 自动供给 JDK 25。
@@ -65,7 +68,7 @@
 - **语言文件**：`src/main/resources/lang/en.yml` 与 `lang/zh_CN.yml`（顶层 `message:` 子树），由 Rebar 的 Translator 自动扫描注册，addon namespace 为 `rebaremc`；默认语言 `zh_CN`（`RebarEMCPlugin.getDefaultLanguage()`）。代码中通过 `Messages.translatable(...)` / `Messages.render(locale, ...)` 取文本。
 - **日志**：`Debug.info/warning/severe` → `plugin.getLogger()`；`Debug.debug(msg)` 复用 `info` 且仅 `config.debug: true` 时输出。
 - **启动顺序**（`RebarEMCPlugin.onEnable()`，新增初始化逻辑按依赖顺序插入，不要打乱）：
-  `instance = this` → `registerWithRebar()` → `Debug.init(this)` → `ConfigManager.setup()` → `EmcGraphManager.setup()` → `CommandManager.setup()` → `DisplayManager.setup()`。
+  `instance = this` → `registerWithRebar()` → `Debug.init(this)` → `ConfigManager.setup()` → `EmcGraphManager.setup()` → `TransmutationManager.setup()` → `CommandManager.setup()` → `DisplayManager.setup()`。
 - **CI**：
   - `.github/workflows/build.yml`：push/PR 到 `master` 触发，Temurin JDK 25，`chmod +x gradlew`，`./gradlew test` + `./gradlew clean build`，上传测试报告与 `RebarEMC` jar 产物；提交信息以 `[ci skip]` 开头可跳过。
   - `.github/workflows/release.yml`：`gradle.properties` / `build.gradle.kts` 变更或手动触发，从 `gradle.properties` 读 `version=`，无对应 `v<version>` tag 时构建并创建 GitHub Release。
@@ -195,14 +198,14 @@
 | 方法 / 字段 | 说明 |
 | --- | --- |
 | `getInstance()` | 静态单例 |
-| `getConfigManager()` / `getEmcGraphManager()` / `getCommandManager()` / `getDisplayManager()` | 各 Manager 访问入口（按启动顺序非空） |
+| `getConfigManager()` / `getEmcGraphManager()` / `getTransmutationManager()` / `getCommandManager()` / `getDisplayManager()` | 各 Manager 访问入口（按启动顺序非空） |
 | `reload()` | `onDisable()` + `onEnable()`，重建全部 Manager |
 | `getDefaultLanguage()` | 返回 `zh_CN` |
 | `getJavaPlugin()` / `getMaterial()` | `RebarAddon` 接口实现（`Material.EMERALD`） |
 
 ### 8.2 Manager 生命周期
 
-`IManager`：`setup()` 在 `onEnable()` 中按 Config → EmcGraph → Command → Display 顺序调用；`shutdown()` 在 `onDisable()` 中逆序调用。新增 Manager 须同时实现两者并接入主类顺序。
+`IManager`：`setup()` 在 `onEnable()` 中按 Config → EmcGraph → Transmutation → Command → Display 顺序调用；`shutdown()` 在 `onDisable()` 中逆序调用。新增 Manager 须同时实现两者并接入主类顺序。
 
 ### 8.3 `ConfigManager`
 
@@ -210,7 +213,7 @@
 | --- | --- |
 | `setup()` | `saveDefaultConfig()` + `loadConfig()` |
 | `reload()` | `plugin.reloadConfig()` + `loadConfig()`；不触发其它管理器重算 |
-| `loadConfig()` | 把 `FileConfiguration` 读进字段：`debug`、`display.enabled`、`mappers.baseline`、`mappers.crafting`、`mappers.custom-emc`、`custom-emc` |
+| `loadConfig()` | 把 `FileConfiguration` 读进字段：`debug`、`display.enabled`、`mappers.*`、`transmutation.enabled`、`transmutation.max-emc`（≤0 不设上限）、`transmutation.require-learned`、`custom-emc` |
 
 ### 8.4 `DisplayManager`
 
@@ -228,7 +231,7 @@
 | `translatable(String key, Object... args)` | 构造 `Component.translatable` + `RebarArgument`（args 为 `key, value` 成对出现，支持 ComponentLike/String/Integer/Long/Double/Float/Boolean） |
 | `render(@Nullable Locale locale, String key, Object... args)` | 按指定 locale 立即渲染；`locale == null` 返回未渲染的 translatable |
 
-已有 key 常量：`KEY_RELOADED`、`KEY_NO_PERMISSION`、`KEY_RELOAD_FAILED`、`KEY_EMC_HEADER`、`KEY_EMC_VALUE`、`KEY_EMC_NONE`、`KEY_DIAGNOSE_*`、`KEY_QUERY_USAGE`、`KEY_QUERY_EMPTY_HAND`、`KEY_QUERY_UNKNOWN_ITEM`、`KEY_QUERY_RESULT`、`KEY_QUERY_NO_EMC`。
+已有 key 常量：`KEY_RELOADED`、`KEY_NO_PERMISSION`、`KEY_RELOAD_FAILED`、`KEY_EMC_HEADER`、`KEY_EMC_VALUE`、`KEY_EMC_NONE`、`KEY_DIAGNOSE_*`、`KEY_QUERY_*`、`KEY_TRANSMUTE_*`、`KEY_GUI_*`。
 
 ### 8.6 `Debug`（`com.balugaq.rebaremc.utils`）
 
@@ -245,8 +248,24 @@
 | --- | --- | --- |
 | `/rebaremc` / `/remc` | — | 帮助 |
 | `/remc query [物品ID]` | — | 无参数时为玩家查询主手物品；带参数按 `Materials.resolve` 查该物品；输出物品名、单价、数量、总值或「无 EMC 值」 |
+| `/remc transmute` | — | 玩家打开转化桌 GUI（invui 分页界面：余额、转化手持物品、已学习物品列表） |
+| `/remc burn` | — | 把主手整组物品转为 EMC 并学习（存储空间不足时不消耗物品） |
+| `/remc take <物品ID> [数量]` | — | 从已存储 EMC 中取出物品，默认 1 个；数量超过单组上限按单组截断；`require-learned: true` 时未学习物品拒绝 |
+| `/remc balance` | — | 查看已存储 EMC 与已学习物品数 |
 | `/remc reload` | `rebaremc.reload` | `plugin.reload()`，成功/失败均给玩家本地化消息 |
 | `/remc diagnose [unmapped\|skipped]` | `rebaremc.diagnose` | 诊断汇总或前 50 条明细 |
+
+### 8.8 `TransmutationManager`（`com.balugaq.rebaremc.core.managers`）
+
+| 方法 | 说明 |
+| --- | --- |
+| `setup()` / `shutdown()` | 加载 `data/transmutation.yml` 并启动 30 秒定时脏写保存；关闭时取消任务并同步保存 |
+| `isEnabled()` / `maxEmc()` / `isRequireLearned()` | 读 `ConfigManager` 的 `transmutation.*` |
+| `getStoredEmc(UUID)` / `getLearnedCount(UUID)` / `getLearnedItems(UUID)` | 查询玩家余额与已学习物品原型副本 |
+| `burnHeld(Player)` → `BurnResult` | 主手整组转为 EMC（存储空间不足返回 `STORAGE_FULL` 且不消耗物品）并学习该物品 |
+| `take(Player, ItemStack prototype, int requested)` → `TakeResult` | 校验开关/EMC/是否已学习/余额后扣费给物品，背包放不下掉落在玩家位置 |
+
+> 注意：`TransmutationGui` 直接 import `xyz.xenondevs.invui.*`，该依赖由 Rebar 运行时库加载器提供（Pylon 同款用法），`build.gradle.kts` 不声明也不 shade invui；若运行时不可见，`TransmutationManager.setup()` 会告警且仅 GUI 不可用。
 
 ---
 
