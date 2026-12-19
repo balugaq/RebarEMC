@@ -51,6 +51,11 @@ public final class Messages {
     public static final String KEY_DIAGNOSE_SKIPPED_HEADER = PREFIX + "diagnose.skipped-header";
     public static final String KEY_DIAGNOSE_ENTRY = PREFIX + "diagnose.entry";
     public static final String KEY_DIAGNOSE_UNKNOWN_TOPIC = PREFIX + "diagnose.unknown-topic";
+    public static final String KEY_QUERY_USAGE = PREFIX + "query.usage";
+    public static final String KEY_QUERY_EMPTY_HAND = PREFIX + "query.empty-hand";
+    public static final String KEY_QUERY_UNKNOWN_ITEM = PREFIX + "query.unknown-item";
+    public static final String KEY_QUERY_RESULT = PREFIX + "query.result";
+    public static final String KEY_QUERY_NO_EMC = PREFIX + "query.no-emc";
 
     private Messages() {
     }

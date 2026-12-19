@@ -18,3 +18,9 @@ message:
     skipped-header: "<gray>Skipped recipes (first %shown% of %total%):"
     entry: "<gray>  - <white>%entry%"
     unknown-topic: "<red>Unknown diagnostics topic: %topic%<gray>, available: unmapped, skipped"
+  query:
+    usage: "<red>Usage: /remc query [item id]"
+    empty-hand: "<red>Your main hand is empty; hold an item or use /remc query <item id>"
+    unknown-item: "<red>Unknown item: %item%"
+    result: "<gold>%item% <dark_gray>| <yellow>EMC: <white>%value% <gray>x <white>%amount% <gray>= <yellow>%total%"
+    no-emc: "<gold>%item% <dark_gray>| <gray>No EMC value"

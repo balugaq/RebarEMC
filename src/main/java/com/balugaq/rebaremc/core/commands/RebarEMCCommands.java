@@ -26,10 +26,13 @@ import co.aikar.commands.annotation.Subcommand;
 import com.balugaq.rebaremc.core.diagnostics.EmcDiagnostics;
 import com.balugaq.rebaremc.implementation.RebarEMCPlugin;
 import com.balugaq.rebaremc.utils.Debug;
+import com.balugaq.rebaremc.utils.Materials;
 import com.balugaq.rebaremc.utils.Messages;
 import net.kyori.adventure.text.Component;
+import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -52,7 +55,46 @@ public class RebarEMCCommands extends BaseCommand {
     @CatchUnknown
     @Description("Show RebarEMC command help")
     public void onHelp(CommandSender sender) {
-        sender.sendMessage(Component.text("RebarEMC - /remc reload | /remc diagnose [unmapped|skipped]"));
+        sender.sendMessage(Component.text("RebarEMC - /remc query [item] | /remc reload | /remc diagnose [unmapped|skipped]"));
+    }
+
+    @Subcommand("query")
+    @Description("Query the EMC value of the held item or a given item id")
+    public void onQuery(CommandSender sender, @Optional @Nullable String item) {
+        Locale locale = localeOf(sender);
+        if (item != null) {
+            Material material = Materials.resolve(item);
+            if (material == null || !material.isItem()) {
+                sender.sendMessage(Messages.render(locale, Messages.KEY_QUERY_UNKNOWN_ITEM, "item", item));
+                return;
+            }
+            sendQueryResult(sender, locale, new ItemStack(material));
+            return;
+        }
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(Messages.render(locale, Messages.KEY_QUERY_USAGE));
+            return;
+        }
+        ItemStack hand = player.getInventory().getItemInMainHand();
+        if (hand.isEmpty()) {
+            sender.sendMessage(Messages.render(locale, Messages.KEY_QUERY_EMPTY_HAND));
+            return;
+        }
+        sendQueryResult(sender, locale, hand);
+    }
+
+    private static void sendQueryResult(CommandSender sender, @Nullable Locale locale, ItemStack stack) {
+        long emc = RebarEMCPlugin.getInstance().getEmcGraphManager() == null
+                ? 0L
+                : RebarEMCPlugin.getInstance().getEmcGraphManager().getEmc(stack);
+        Component name = stack.displayName();
+        if (emc <= 0) {
+            sender.sendMessage(Messages.render(locale, Messages.KEY_QUERY_NO_EMC, "item", name));
+            return;
+        }
+        int amount = Math.max(1, stack.getAmount());
+        sender.sendMessage(Messages.render(locale, Messages.KEY_QUERY_RESULT,
+                "item", name, "value", emc, "amount", amount, "total", emc * amount));
     }
 
     @Subcommand("reload")

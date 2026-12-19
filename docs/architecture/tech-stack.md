@@ -9,6 +9,7 @@
 | --- | --- | --- | --- | --- |
 | `paper-api` | `io.papermc.paper:paper-api` | `26.3.build.277-stable` | 服务端 API（compileOnly） | ✅ 200（已与运行时测试目标 MC 26.3 对齐） |
 | `rebar` | `io.github.pylonmc:rebar` | `0.47.0-26.3` | Rebar addon 框架（compileOnly，服务端自带） | ✅ jitpack pom 200 |
+| `netty-transport` | `io.netty:netty-transport` | `4.2.16.Final`（与 Paper 26.3 内置版本一致） | 出站封包拦截（compileOnly，运行时由 Paper 提供） | ✅ 随 Paper 服务端 libraries 提供 |
 | `commons-math3` | `org.apache.commons:commons-math3` | `3.6.1` | `BigFraction` 分数算术（implementation + shade relocate） | ✅ Maven Central pom 200；3.6.2 不存在（404） |
 | `lombok` | `org.projectlombok:lombok` | `1.18.48` | 注解（compileOnly + annotationProcessor） | ✅ 200 |
 | `jspecify` | `org.jspecify:jspecify` | `1.0.1` | `@NullMarked` 等（compileOnly） | ✅ 200 |
@@ -57,6 +58,10 @@ com.balugaq.rebaremc
 │   │   ├── CustomEmcMapper.java         config custom-emc → setValueBefore
 │   │   └── CraftingMapper.java          Paper Recipe → addConversion
 │   ├── diagnostics/             EmcDiagnostics：覆盖率 / 未知基线 / 跳过配方快照
+│   ├── display/                 出站封包 EMC 显示
+│   │   ├── NmsBridge.java           反射桥接 Paper 26.3 出战包与 CraftItemStack
+│   │   ├── PacketDisplayHandler.java Netty ChannelDuplexHandler
+│   │   └── PacketDisplayService.java 按玩家注册/反注册与降级
 │   └── managers/                Config / EmcGraph / Command / Display
 ├── implementation/
 │   └── RebarEMCPlugin.java     extends JavaPlugin implements RebarAddon
@@ -76,8 +81,8 @@ com.balugaq.rebaremc
 | `ConfigManager` | 加载 config.yml（debug、启用的 mapper、原子值覆盖、安全锁策略） | 1 |
 | `EmcGraphManager` | 持有 GraphMapper + 最终 emcMap，编排 map() 流水线；提供 `getEmc(ItemStack): long` | 2 |
 | `RecipeManager` | 扫描 Paper RecipeManager，喂给 CraftingMapper | 阶段 5 再建类（当前扫描逻辑计划并入 EmcGraphManager 流水线） |
-| `CommandManager` | ACF 命令注册（`/rebaremc`、`/remc`、`/remc reload`） | 3 |
-| `DisplayManager` | Lore / 悬停 EMC 显示（阶段 7） | 5 |
+| `CommandManager` | ACF 命令注册（`/rebaremc`、`/remc`、`/remc query [物品ID]`、`/remc reload`、`/remc diagnose`） | 3 |
+| `DisplayManager` | EMC Lore 显示：监听加入/退出挂出站封包拦截（`PacketDisplayService` + Netty `PacketDisplayHandler`），在物品副本上追加 Lore | 4 |
 
 `shutdown()` 里逆序清理；`reload()` = `onDisable() + onEnable()`（照 construction-wand）。
 

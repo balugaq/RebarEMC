@@ -15,33 +15,42 @@
  */
 package com.balugaq.rebaremc.core.managers;
 
+import com.balugaq.rebaremc.core.display.PacketDisplayService;
 import com.balugaq.rebaremc.implementation.RebarEMCPlugin;
+import com.balugaq.rebaremc.utils.Debug;
 import com.balugaq.rebaremc.utils.Messages;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.ItemLore;
 import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
-import org.jspecify.annotations.Nullable;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * EMC 显示：只生成用于发包展示的物品副本，绝不改动玩家背包/容器里的真实物品。
+ * EMC 显示：通过出站封包替换玩家看到的物品副本来追加 EMC Lore，绝不改动服务端的真实物品。
  * <p>
- * 显示文本走 Rebar 的 Translator（{@link Messages} 的 translatable key），按观看者
- * {@link Player#locale()} 渲染。发包注入点（出战包拦截 + 副本替换）在阶段 7 玩家功能接入，
- * 届时复用 Rebar 的 Netty handler 思路，本类保持与具体发包实现解耦。
+ * 文本走 Rebar 的 Translator，按观看者 {@link Player#locale()} 渲染；底层封包拦截在
+ * {@link PacketDisplayService}，初始化失败时只降级为不显示，不影响其它功能。
  *
  * @author balugaq
  */
 @SuppressWarnings("unused")
 @NullMarked
-public class DisplayManager implements IManager {
+public class DisplayManager implements IManager, Listener {
     private final RebarEMCPlugin plugin;
+    private @Nullable PacketDisplayService packets;
 
     public DisplayManager(RebarEMCPlugin plugin) {
         this.plugin = plugin;
@@ -49,10 +58,46 @@ public class DisplayManager implements IManager {
 
     @Override
     public void setup() {
+        packets = new PacketDisplayService();
+        if (!packets.isAvailable()) {
+            Debug.warning("EMC packet display disabled: NMS bridge unavailable");
+            return;
+        }
+        Bukkit.getPluginManager().registerEvents(this, plugin);
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            registerPlayer(player);
+        }
     }
 
     @Override
     public void shutdown() {
+        HandlerList.unregisterAll(this);
+        if (packets != null) {
+            packets.shutdown();
+            packets = null;
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerJoin(PlayerJoinEvent event) {
+        registerPlayer(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        if (packets != null) {
+            packets.unregister(event.getPlayer());
+        }
+    }
+
+    private void registerPlayer(Player player) {
+        if (packets == null) {
+            return;
+        }
+        packets.register(player, stack -> isEnabled() ? decorateForDisplay(stack, player) : null);
+        Debug.debug("Registered EMC display handler for " + player.getName());
+        // 加入事件时初始背包包可能已经发出，补发一次让登录时就看到 EMC
+        player.updateInventory();
     }
 
     public boolean isEnabled() {
@@ -60,7 +105,7 @@ public class DisplayManager implements IManager {
     }
 
     /**
-     * 生成带 EMC 显示的物品副本，原物品不受影响。
+     * 生成带 EMC 显示的物品副本，原物品不受影响；用于命令/后续 GUI 等需要 Bukkit 物品的场景。
      *
      * @param source 真实物品，仅读取不修改
      * @param viewer 观看者，决定语言；null 时用插件默认语言渲染
@@ -68,20 +113,45 @@ public class DisplayManager implements IManager {
      */
     public ItemStack decorate(ItemStack source, @Nullable Player viewer) {
         ItemStack copy = source.clone();
+        long emc = emcOf(copy);
         Locale locale = viewer == null ? null : viewer.locale();
-        long emc = plugin.getEmcGraphManager() == null ? 0L : plugin.getEmcGraphManager().getEmc(copy);
-
         Component line = emc > 0
-            ? Messages.render(locale, Messages.KEY_EMC_VALUE, "value", emc)
-            : Messages.render(locale, Messages.KEY_EMC_NONE);
+                ? Messages.render(locale, Messages.KEY_EMC_VALUE, "value", emc)
+                : Messages.render(locale, Messages.KEY_EMC_NONE);
+        appendLore(copy, line);
+        return copy;
+    }
 
-        ItemLore lore = copy.getData(DataComponentTypes.LORE);
+    /**
+     * 封包路径用：传入的是已经与真实物品分离的副本，直接在副本上追加 Lore。
+     *
+     * @return 改好的同一副本；无 EMC（或显示关闭）时返回 null 表示不改写
+     */
+    public @Nullable ItemStack decorateForDisplay(ItemStack view, @Nullable Player viewer) {
+        if (!isEnabled()) {
+            return null;
+        }
+        long emc = emcOf(view);
+        if (emc <= 0) {
+            return null;
+        }
+        Locale locale = viewer == null ? null : viewer.locale();
+        appendLore(view, Messages.render(locale, Messages.KEY_EMC_VALUE, "value", emc));
+        return view;
+    }
+
+    private long emcOf(ItemStack stack) {
+        EmcGraphManager graph = plugin.getEmcGraphManager();
+        return graph == null ? 0L : graph.getEmc(stack);
+    }
+
+    private static void appendLore(ItemStack target, Component line) {
+        ItemLore lore = target.getData(DataComponentTypes.LORE);
         List<Component> lines = new ArrayList<>();
         if (lore != null) {
             lines.addAll(lore.lines());
         }
         lines.add(line);
-        copy.setData(DataComponentTypes.LORE, ItemLore.lore(lines));
-        return copy;
+        target.setData(DataComponentTypes.LORE, ItemLore.lore(lines));
     }
 }

@@ -9,6 +9,7 @@ acf = "0.5.1-SNAPSHOT"
 shadow = "9.6.1"
 plugin-yml = "0.6.0"
 run-paper = "3.1.0"
+netty = "4.2.16.Final"
 
 [libraries]
 paper-api = { group = "io.papermc.paper", name = "paper-api", version.ref = "paper" }
@@ -18,6 +19,7 @@ lombok = { group = "org.projectlombok", name = "lombok", version.ref = "lombok" 
 jspecify = { group = "org.jspecify", name = "jspecify", version.ref = "jspecify" }
 junit-jupiter = { group = "org.junit.jupiter", name = "junit-jupiter", version.ref = "junit" }
 acf-paper = { group = "co.aikar", name = "acf-paper", version.ref = "acf" }
+netty-transport = { group = "io.netty", name = "netty-transport", version.ref = "netty" }
 
 [plugins]
 shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }

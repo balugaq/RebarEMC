@@ -45,6 +45,8 @@ repositories {
 dependencies {
     compileOnly(libs.paper.api)
     compileOnly(libs.rebar)
+    // 出站封包拦截用 Netty（运行时由 Paper 提供，这里仅编译期）
+    compileOnly(libs.netty.transport)
     compileOnly(libs.lombok)
     annotationProcessor(libs.lombok)
     testCompileOnly(libs.lombok)

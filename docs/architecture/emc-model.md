@@ -184,3 +184,21 @@ custom-emc:
 | 其它 | `durationMs` |
 
 输出：启动时 `Debug.info` 打两行摘要（映射结果 + 诊断计数），明细走 `Debug.debug`；命令 `/remc diagnose` 看摘要、`/remc diagnose unmapped` 看无 EMC 物品清单、`/remc diagnose skipped` 看跳过/未支持配方（各最多显示前 50 条，未列出的数量看标题）。
+
+## 11. 玩家功能（阶段 7.1 / 7.2 落地）
+
+### 11.1 EMC 查询命令
+
+`/remc query [物品ID]`：无参数时查询玩家主手物品，带参数按 `utils.Materials.resolve` 解析物品键（`minecraft:diamond` / 枚举名 / `DIAMOND`）。输出物品显示名、单价 EMC、数量（手上实际数量，默认 1）、总值；无 EMC 时输出「无 EMC 值」。控制台不带参数会被提示用法。
+
+### 11.2 EMC Lore 显示（发包替换）
+
+- **不改真实物品**：玩家进出 `PlayerJoinEvent`/`PlayerQuitEvent` 时挂载/移除 Netty 出站处理器（`rebaremc_display`，位于 `packet_handler` 之前）。出站包里的 NMS `ItemStack` 先经 `CraftItemStack.asBukkitCopy` 转成 Bukkit 副本，在副本上追加 `rebaremc.message.emc.value` 的行（按玩家 `locale()` 渲染），再经 `asNMSCopy` 生成新 NMS 副本通过公开构造器重建包；真背包物品从未被读写。
+- **覆盖的包**（Paper 26.3 / Mojang 映射反射，不编译期依赖 NMS）：`ClientboundContainerSetContentPacket`、`ClientboundContainerSetSlotPacket`、`ClientboundSetCursorItemPacket`、`ClientboundSetPlayerInventoryPacket`、`ClientboundSetEquipmentPacket`（含 `Pair<EquipmentSlot, ItemStack>`）、`ClientboundBundlePacket`（递归子包）、`ClientboundSetEntityDataPacket`（实体元数据里的 `ItemStack` DataValue）。
+- **降级**：NMS 反射桥接初始化失败只告警并关闭发包显示（插件其它功能不受影响）；单个包重写异常一律原包直发，玩家不掉线。
+- **已知未覆盖（后续要补）**：村民交易报价/配方书展示包；客户端点击包（`ServerboundContainerClickPacket`）的哈希校正（服务端会按需自动回发槽位，不致命但可能有闪烁/重同步）；组件级 EMC 区分（当前 `ItemStackKey` 已按组件指纹查值，但 Lore 追加不区分附魔等变体）。
+
+### 11.3 已知待补（主人 2026-12-19 明确先记着、后续再补）
+
+- 配方映射：CI 26.3 实测 `CraftingMapper` 有 633 条未支持/未处理配方；物品覆盖 878/1657（779 个无 EMC 物品）。
+- 兼容性：只验证 Paper 26.3 + Rebar 0.47.0-26.3，不做多版本矩阵；内部类反射仅保证 26.3 可用。

@@ -18,3 +18,9 @@ message:
     skipped-header: "<gray>跳过的配方（前 %shown% / 共 %total%）:"
     entry: "<gray>  - <white>%entry%"
     unknown-topic: "<red>未知诊断主题: %topic%<gray>，可用: unmapped, skipped"
+  query:
+    usage: "<red>用法: /remc query [物品ID]"
+    empty-hand: "<red>主手没有物品，请手持物品或输入 /remc query <物品ID>"
+    unknown-item: "<red>未知物品: %item%"
+    result: "<gold>%item% <dark_gray>| <yellow>EMC: <white>%value% <gray>× <white>%amount% <gray>= <yellow>%total%"
+    no-emc: "<gold>%item% <dark_gray>| <gray>无 EMC 值"

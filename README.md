@@ -23,6 +23,7 @@
 | 命令 | 权限 | 说明 |
 | --- | --- | --- |
 | `/rebaremc`（别名 `/remc`） | — | 显示命令帮助 |
+| `/remc query [物品ID]` | — | 不填物品ID时查询主手物品；填 `minecraft:diamond` 等物品键时查询指定物品的 EMC、数量与总值 |
 | `/remc reload` | `rebaremc.reload` | 重载配置与 EMC 数据 |
 | `/remc diagnose` | `rebaremc.diagnose` | 查看本次映射诊断汇总（物品覆盖率、基线锚点、配方统计） |
 | `/remc diagnose unmapped` | `rebaremc.diagnose` | 列出没有 EMC 值的物品（最多显示前 50 条） |
@@ -58,6 +59,10 @@ custom-emc: {}
 
 内置基线表写在随插件打包的 `emc/vanilla-baseline.yml`（数据提取自 ProjectE `mc1.21.1` 的 `pe_custom_conversions` 默认锚点，文件头附 MIT 版权声明）：物品标签在运行期通过 Bukkit 物品标签展开，随后应用显式物品条目；`custom-emc` 在基线之后注入，可逐项 / 按标签覆盖。启动日志会输出覆盖概览，详细清单用 `/remc diagnose` 查看。
 
+### EMC 显示
+
+开启 `display.enabled` 后，玩家看到的物品 Lore 末尾会多一行 `<yellow>EMC: <white>数值`（按玩家语言渲染）。显示通过拦截出站封包、替换包内物品副本来实现，**不改动服务端真实物品**；同时会监听背包/容器/装备等常用物品包。底层依赖 Paper 26.3 内部类（Mojang 映射运行时），初始化失败时自动降级为不显示，不影响其它功能。
+
 ## 多语言
 
 翻译文件位于 `src/main/resources/lang/`（`en.yml`、`zh_CN.yml`），由 Rebar 的 Translator 自动扫描并注册，插件按玩家语言渲染文本；默认语言为简体中文。
@@ -78,8 +83,8 @@ custom-emc: {}
 
 ## 开发进度
 
-- 已完成：工程骨架、配置/日志/多语言/ACF 命令/显示骨架、GitHub 自动化、EMC 图推导内核（BigFraction 分数推导 + 迭代松弛 + 反刷归零 + 原版配方映射 + config 自定义 EMC 覆盖，附图算法单测）、数据体系（ProjectE 官方基线表提取 + 基线/自定义 Mapper + 覆盖率与跳过配方诊断）。
-- 进行中：玩家功能（阶段 7）。
+- 已完成：工程骨架、配置/日志/多语言/ACF 命令、GitHub 自动化、EMC 图推导内核（BigFraction 分数推导 + 迭代松弛 + 反刷归零 + 原版配方映射 + config 自定义 EMC 覆盖，附图算法单测）、数据体系（ProjectE 官方基线表提取 + 基线/自定义 Mapper + 覆盖率与跳过配方诊断）、玩家功能 7.1/7.2（`/remc query` 查询命令 + 出站封包替换实现的 EMC Lore 显示）。
+- 下一步：转化交互（阶段 7.3，单独推进）；待补已知项见 `PLAN.md`（633 条未支持配方、779 个无 EMC 物品、兼容性只验证 26.3）。
 - 设计文档：`docs/architecture/emc-model.md`、`docs/architecture/tech-stack.md`。
 
 ## 反馈
