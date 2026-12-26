@@ -7,6 +7,7 @@ message:
   emc:
     header: "<gold>EMC <gray>- %item%"
     value: "<yellow>EMC: <white>%value%"
+    total: "<yellow>Total EMC: <white>%total%"
     none: "<gray>No EMC value"
   diagnose:
     unavailable: "<red>No diagnostics available right now"

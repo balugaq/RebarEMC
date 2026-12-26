@@ -22,6 +22,7 @@ import com.balugaq.rebaremc.utils.Messages;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.ItemLore;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -115,10 +116,17 @@ public class DisplayManager implements IManager, Listener {
         ItemStack copy = source.clone();
         long emc = emcOf(copy);
         Locale locale = viewer == null ? null : viewer.locale();
-        Component line = emc > 0
-                ? Messages.render(locale, Messages.KEY_EMC_VALUE, "value", emc)
-                : Messages.render(locale, Messages.KEY_EMC_NONE);
-        appendLore(copy, line);
+        List<Component> lines = new ArrayList<>();
+        if (emc > 0) {
+            lines.add(loreLine(Messages.render(locale, Messages.KEY_EMC_VALUE, "value", emc)));
+            int amount = copy.getAmount();
+            if (amount > 1) {
+                lines.add(loreLine(Messages.render(locale, Messages.KEY_EMC_TOTAL, "total", emc * amount)));
+            }
+        } else {
+            lines.add(loreLine(Messages.render(locale, Messages.KEY_EMC_NONE)));
+        }
+        appendLore(copy, lines);
         return copy;
     }
 
@@ -136,7 +144,13 @@ public class DisplayManager implements IManager, Listener {
             return null;
         }
         Locale locale = viewer == null ? null : viewer.locale();
-        appendLore(view, Messages.render(locale, Messages.KEY_EMC_VALUE, "value", emc));
+        List<Component> lines = new ArrayList<>();
+        lines.add(loreLine(Messages.render(locale, Messages.KEY_EMC_VALUE, "value", emc)));
+        int amount = view.getAmount();
+        if (amount > 1) {
+            lines.add(loreLine(Messages.render(locale, Messages.KEY_EMC_TOTAL, "total", emc * amount)));
+        }
+        appendLore(view, lines);
         return view;
     }
 
@@ -145,13 +159,18 @@ public class DisplayManager implements IManager, Listener {
         return graph == null ? 0L : graph.getEmc(stack);
     }
 
-    private static void appendLore(ItemStack target, Component line) {
+    // 原版 Lore 默认斜体，显式关掉让 EMC 行保持正体
+    private static Component loreLine(Component line) {
+        return line.decoration(TextDecoration.ITALIC, false);
+    }
+
+    private static void appendLore(ItemStack target, List<Component> newLines) {
         ItemLore lore = target.getData(DataComponentTypes.LORE);
         List<Component> lines = new ArrayList<>();
         if (lore != null) {
             lines.addAll(lore.lines());
         }
-        lines.add(line);
+        lines.addAll(newLines);
         target.setData(DataComponentTypes.LORE, ItemLore.lore(lines));
     }
 }

@@ -7,6 +7,7 @@ message:
   emc:
     header: "<gold>EMC <gray>- %item%"
     value: "<yellow>EMC: <white>%value%"
+    total: "<yellow>总 EMC: <white>%total%"
     none: "<gray>无 EMC 值"
   diagnose:
     unavailable: "<red>当前没有可用的诊断结果"
