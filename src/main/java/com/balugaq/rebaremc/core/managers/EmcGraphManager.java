@@ -29,7 +29,16 @@ import com.balugaq.rebaremc.core.stack.EmcStack;
 import com.balugaq.rebaremc.core.stack.ItemStackKey;
 import com.balugaq.rebaremc.implementation.RebarEMCPlugin;
 import com.balugaq.rebaremc.utils.Debug;
+import io.github.pylonmc.rebar.event.RebarConfigurableRecipesLoadedEvent;
+import io.github.pylonmc.rebar.item.RebarItem;
+import io.papermc.paper.datacomponent.DataComponentTypes;
 import org.apache.commons.math3.fraction.BigFraction;
+import org.bukkit.Bukkit;
+import org.bukkit.NamespacedKey;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemStack;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -46,7 +55,9 @@ import java.util.Map;
  * @author balugaq
  */
 @NullMarked
-public class EmcGraphManager implements IManager {
+public class EmcGraphManager implements IManager, Listener {
+    private static final String PLUGIN_NAMESPACE = "rebaremc";
+
     private final RebarEMCPlugin plugin;
     private final BaselineEmcMapper baselineMapper;
     private final CraftingMapper craftingMapper = new CraftingMapper();
@@ -60,13 +71,22 @@ public class EmcGraphManager implements IManager {
 
     @Override
     public void setup() {
+        Bukkit.getPluginManager().registerEvents(this, plugin);
         map();
     }
 
     @Override
     public void shutdown() {
+        HandlerList.unregisterAll(this);
         emcMap = Map.of();
         diagnostics = null;
+    }
+
+    // Rebar 在 addon 启用后延迟 1 tick 才从 recipes/*.yml 装载配方，这里补一次重建把新配方纳入图
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onRecipesLoaded(RebarConfigurableRecipesLoadedEvent event) {
+        Debug.info("Rebar recipes loaded, rebuilding EMC graph");
+        map();
     }
 
     /**
@@ -137,15 +157,19 @@ public class EmcGraphManager implements IManager {
     }
 
     /**
-     * 解析物品在 EMC 图中使用的规范键：带组件指纹精确命中优先；未命中时退回纯 Material 键。
-     * 背包里的实体物品常带无关组件，若只看组件键会漏掉按材质注册的基础值。
+     * 解析物品在 EMC 图中使用的规范键：带组件指纹精确命中优先；纯原版物品未命中时退回纯 Material 键
+     * （背包里的原版物品常带 Lore 等渲染组件，只看指纹会漏掉按材质注册的基础值）。
+     * Rebar 物品与其它插件写入自定义数据的物品不是原版物品，不参与材质回退。
      */
     public @Nullable ItemStackKey resolveKey(@Nullable ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return null;
+        }
         ItemStackKey key = ItemStackKey.of(stack);
         if (key == null) {
             return null;
         }
-        if (key.hasComponents() && !emcMap.containsKey(key)) {
+        if (key.hasComponents() && !emcMap.containsKey(key) && isVanillaItem(stack)) {
             ItemStackKey plain = ItemStackKey.of(stack.getType());
             if (emcMap.containsKey(plain)) {
                 Debug.debug("EMC lookup fell back to material key for " + key.describe());
@@ -153,6 +177,22 @@ public class EmcGraphManager implements IManager {
             }
         }
         return key;
+    }
+
+    // 复用原版材质的自定义物品（如用 BOOK 材质的 RebarGuide）不能套用该材质的原版 EMC
+    private static boolean isVanillaItem(ItemStack stack) {
+        if (RebarItem.isRebarItem(stack)) {
+            return false;
+        }
+        for (NamespacedKey key : stack.getPersistentDataContainer().getKeys()) {
+            if (!PLUGIN_NAMESPACE.equals(key.getNamespace())) {
+                return false;
+            }
+        }
+        if (stack.isDataOverridden(DataComponentTypes.CUSTOM_MODEL_DATA)) {
+            return false;
+        }
+        return true;
     }
 
     /**

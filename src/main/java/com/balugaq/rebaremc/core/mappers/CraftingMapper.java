@@ -181,8 +181,9 @@ public class CraftingMapper implements IEmcMapper {
                         continue;
                     }
                     RecipeChoice choice = choiceMap.get(c);
+                    // Paper 26.3 生成整形配方时为空格子保留占位字母但不建立映射，跳过即可
                     if (choice == null) {
-                        return null;
+                        continue;
                     }
                     choices.add(choice);
                 }

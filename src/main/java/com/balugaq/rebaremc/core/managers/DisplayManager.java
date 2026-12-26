@@ -23,12 +23,14 @@ import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.ItemLore;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryCreativeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
@@ -38,6 +40,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * EMC 显示：通过出站封包替换玩家看到的物品副本来追加 EMC Lore，绝不改动服务端的真实物品。
@@ -50,6 +53,12 @@ import java.util.Locale;
 @SuppressWarnings("unused")
 @NullMarked
 public class DisplayManager implements IManager, Listener {
+    // 行尾零宽字符作为追加行的识别标记：创造模式客户端会把收到的物品（含 Lore）原样回传，
+    // 只有跟着物品走的标记才能在再次装饰时稳定剥离旧行，避免 Lore 无限累积
+    private static final String EMC_MARKER = "\u200B";
+    // 兼容旧版本已追加且不带标记的行
+    private static final Pattern LEGACY_EMC_LORE = Pattern.compile("^(?:EMC|总 EMC|Total EMC):\\s*\\d+$");
+
     private final RebarEMCPlugin plugin;
     private @Nullable PacketDisplayService packets;
 
@@ -88,6 +97,22 @@ public class DisplayManager implements IManager, Listener {
     public void onPlayerQuit(PlayerQuitEvent event) {
         if (packets != null) {
             packets.unregister(event.getPlayer());
+        }
+    }
+
+    // 创造模式客户端会把收到的展示副本（含 EMC Lore）原样回传，落库前剥掉，避免污染真实物品
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onCreativeSlot(InventoryCreativeEvent event) {
+        if (event.isCancelled()) {
+            return;
+        }
+        ItemStack cursor = event.getCursor();
+        if (cursor == null || cursor.isEmpty()) {
+            return;
+        }
+        ItemStack cleaned = stripEmcLore(cursor);
+        if (cleaned != null) {
+            event.setCursor(cleaned);
         }
     }
 
@@ -161,16 +186,52 @@ public class DisplayManager implements IManager, Listener {
 
     // 原版 Lore 默认斜体，显式关掉让 EMC 行保持正体
     private static Component loreLine(Component line) {
-        return line.decoration(TextDecoration.ITALIC, false);
+        return Component.textOfChildren(
+                line.decoration(TextDecoration.ITALIC, false),
+                Component.text(EMC_MARKER)
+        ).decoration(TextDecoration.ITALIC, false);
     }
 
     private static void appendLore(ItemStack target, List<Component> newLines) {
         ItemLore lore = target.getData(DataComponentTypes.LORE);
-        List<Component> lines = new ArrayList<>();
-        if (lore != null) {
-            lines.addAll(lore.lines());
-        }
+        List<Component> lines = baseLore(lore);
         lines.addAll(newLines);
         target.setData(DataComponentTypes.LORE, ItemLore.lore(lines));
+    }
+
+    static List<Component> baseLore(@Nullable ItemLore lore) {
+        List<Component> lines = new ArrayList<>();
+        if (lore == null) {
+            return lines;
+        }
+        for (Component line : lore.lines()) {
+            if (!isEmcLoreLine(line)) {
+                lines.add(line);
+            }
+        }
+        return lines;
+    }
+
+    static boolean isEmcLoreLine(Component line) {
+        String plain = PlainTextComponentSerializer.plainText().serialize(line);
+        return plain.endsWith(EMC_MARKER) || LEGACY_EMC_LORE.matcher(plain.trim()).matches();
+    }
+
+    private static @Nullable ItemStack stripEmcLore(ItemStack source) {
+        ItemLore lore = source.getData(DataComponentTypes.LORE);
+        if (lore == null) {
+            return null;
+        }
+        List<Component> base = baseLore(lore);
+        if (base.size() == lore.lines().size()) {
+            return null;
+        }
+        ItemStack copy = source.clone();
+        if (base.isEmpty()) {
+            copy.unsetData(DataComponentTypes.LORE);
+        } else {
+            copy.setData(DataComponentTypes.LORE, ItemLore.lore(base));
+        }
+        return copy;
     }
 }

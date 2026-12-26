@@ -40,9 +40,11 @@
 | `core.commands.RebarEMCCommands` | ACF 注解命令：`/rebaremc`（别名 `/remc`）、`/remc query [物品ID]`、`/remc transmute`（打开转化桌 GUI）、`/remc burn`（转化主手物品）、`/remc take <物品ID> [数量]`、`/remc balance`、`/remc reload`（权限 `rebaremc.reload`）、`/remc diagnose [unmapped\|skipped]`（权限 `rebaremc.diagnose`） |
 | `content.RebarEMCContent` | 内容注册入口（一次性）：触发 `RebarEMCItems` 静态注册并调用 `RebarEMCPages.initialise()`；`/remc reload` 不重复注册 |
 | `content.RebarEMCKeys` | 内容命名空间键：`rebaremc:*` 物品/方块键与指南页键 |
-| `content.RebarEMCItems` | 仿 Pylon 的 `PylonItems`：`ItemStackBuilder.rebar(...)` 构造模板 → 静态块 `RebarItem.register(...).withBlock(...).withGuidePage(...)` 注册暗物质、红物质、暗物质块、红物质块、贤者之石、转换桌 |
+| `content.RebarEMCItems` | 仿 Pylon 的 `PylonItems`：`ItemStackBuilder.rebar(...)` 构造模板 → 静态块 `RebarItem.register(...).withBlock(...).withGuidePage(...)` 注册暗物质、红物质、暗物质块、红物质块、贤者之石、转换桌、便携式转换桌 |
 | `content.RebarEMCPages` | 仿 Pylon 的 `PylonPages`：`SimpleStaticGuidePage` 分组（`projecte` 根分组 → `projecte_materials` / `projecte_devices`），挂到 `RebarGuide.getRootPage()` |
 | `content.blocks.TransmutationTableBlock` | 转换桌方块（RebarBlock + InteractRebarBlockHandler）：右键打开 `TransmutationGui`，取消原版方块/物品交互；潜行手持方块时放行以便叠放 |
+| `content.items.PortableTransmutationTable` | 便携式转换桌（RebarItem + InteractRebarItemHandler）：手持右键直接打开 `TransmutationGui`，不消耗物品 |
+| `resources/recipes/minecraft/*.yml` | ProjectE 内容配方（Rebar 配置化配方系统自动加载，YAML 键带 `rebaremc:` 前缀）：`crafting_shaped.yml` / `crafting_shapeless.yml`；**不要**手写 `Bukkit.addRecipe` |
 | `utils.Debug` | 日志封装：`info` / `warning` / `severe`（含 `severe(Throwable)`）/ `debug`（用 `info` 实现且受 `debug` 开关控制）；logger 自带插件名前缀，不再手写 prefix |
 | `utils.Messages` | 多语言入口：翻译 key 常量（前缀 `rebaremc.message.`）、`translatable(...)`（RebarArgument + Component.translatable）、`render(locale, ...)`（`GlobalTranslator.render` 立即渲染） |
 | `utils.Materials` | 物品键与物品标签解析：`resolve(String)` 支持 `minecraft:id` / Bukkit 枚举名，`resolveItemTag(String)` 通过 `Bukkit.getTag(Tag.REGISTRY_ITEMS, ...)` 展开物品标签（接受 `#` 前缀） |
@@ -113,6 +115,7 @@
 
 - **当需要改物品显示时**：只通过 `DisplayManager.decorate(source, viewer)` 生成 `clone()` 副本并在副本上用 DataComponent（`DataComponentTypes.LORE` + `ItemLore.lore(...)`）追加内容；**绝不修改玩家背包/容器里的真实物品**。
 - **当需要接入发包层时**：阶段 7 通过出战包拦截替换副本（参考 Rebar 的 Netty handler 思路），`DisplayManager` 与具体发包实现保持解耦。
+- **当追加 EMC Lore 时**：必须先经 `baseLore(...)` 剥离已有 EMC 行再追加（保证幂等），并保留行尾隐形标记 `EMC_MARKER`（零宽空格）作为识别依据；同时监听 `InventoryCreativeEvent` 把创造模式客户端回传的展示副本里的 EMC 行剥掉，否则会经客户端回传无限累积。
 
 ### 3.6 EMC 图算法与 ProjectE 移植
 
@@ -224,10 +227,12 @@
 
 | 方法 | 说明 |
 | --- | --- |
-| `setup()` / `shutdown()` | 创建/销毁 `PacketDisplayService`，注册/反注册 `PlayerJoinEvent`/`PlayerQuitEvent` 监听；玩家加入时挂 handler 并 `updateInventory()` 补发一次包 |
+| `setup()` / `shutdown()` | 创建/销毁 `PacketDisplayService`，注册/反注册 `PlayerJoinEvent`/`PlayerQuitEvent`/`InventoryCreativeEvent` 监听；玩家加入时挂 handler 并 `updateInventory()` 补发一次包 |
 | `isEnabled()` | 读 `ConfigManager.isEnableDisplay()` |
 | `decorate(ItemStack source, @Nullable Player viewer)` | `clone()` 副本并在副本上追加 EMC Lore（无 EMC 显示「无 EMC 值」）；原物品不受影响 |
 | `decorateForDisplay(ItemStack view, @Nullable Player viewer)` | 封包路径用：直接改传入副本并返回；无 EMC 或显示关闭返回 null |
+| `baseLore(ItemLore)` / `isEmcLoreLine(Component)` | （包内可见，供单测）剥离 EMC 追加行：命中行尾 `EMC_MARKER` 或旧版纯文本 `EMC/总 EMC/Total EMC: <n>` |
+| `onCreativeSlot(InventoryCreativeEvent)` | 落库前剥离回传副本里的 EMC 行（`event.setCursor`），避免创造模式把展示 Lore 写回真实物品并无限累积 |
 
 ### 8.5 `Messages`（`com.balugaq.rebaremc.utils`）
 
