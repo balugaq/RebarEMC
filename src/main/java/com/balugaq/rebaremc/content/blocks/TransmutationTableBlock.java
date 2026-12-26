@@ -45,7 +45,7 @@ public class TransmutationTableBlock extends RebarBlock implements InteractRebar
     }
 
     @Override
-    @MultiHandler(priorities = {EventPriority.NORMAL, EventPriority.MONITOR})
+    @MultiHandler(priorities = EventPriority.NORMAL)
     public void onInteractedWith(PlayerInteractEvent event, EventPriority priority) {
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK
                 || event.getHand() != EquipmentSlot.HAND
@@ -53,11 +53,9 @@ public class TransmutationTableBlock extends RebarBlock implements InteractRebar
                 || (event.getPlayer().isSneaking() && event.isBlockInHand())) {
             return;
         }
-        if (priority == EventPriority.NORMAL) {
-            event.setUseInteractedBlock(Event.Result.DENY);
-            event.setUseItemInHand(Event.Result.DENY);
-            return;
-        }
+        // NORMAL 里直接打开：改成 DENY 后 MONITOR 阶段会被自己的 DENY 拦掉，打不开 GUI
+        event.setUseInteractedBlock(Event.Result.DENY);
+        event.setUseItemInHand(Event.Result.DENY);
         TransmutationGui.open(event.getPlayer());
     }
 }

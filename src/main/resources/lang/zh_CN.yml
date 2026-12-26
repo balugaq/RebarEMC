@@ -17,6 +17,9 @@ item:
   transmutation_table:
     name: "转换桌"
     lore: "<gray>右键打开转化桌"
+  portable_transmutation_table:
+    name: "便携式转换桌"
+    lore: "<gray>右键打开转化桌"
 
 guide:
   page:

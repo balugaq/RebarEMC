@@ -16,6 +16,7 @@
 package com.balugaq.rebaremc.content;
 
 import com.balugaq.rebaremc.content.blocks.TransmutationTableBlock;
+import com.balugaq.rebaremc.content.items.PortableTransmutationTable;
 import io.github.pylonmc.rebar.block.RebarBlock;
 import io.github.pylonmc.rebar.item.RebarItem;
 import io.github.pylonmc.rebar.item.builder.ItemStackBuilder;
@@ -85,6 +86,14 @@ public final class RebarEMCItems {
     static {
         RebarItem.register(RebarItem.class, TRANSMUTATION_TABLE)
                 .withBlock(TransmutationTableBlock.class)
+                .withGuidePage(RebarEMCPages.DEVICES);
+    }
+
+    public static final ItemStack PORTABLE_TRANSMUTATION_TABLE = ItemStackBuilder.rebar(Material.NETHER_STAR, RebarEMCKeys.PORTABLE_TRANSMUTATION_TABLE)
+            .build();
+
+    static {
+        RebarItem.register(PortableTransmutationTable.class, PORTABLE_TRANSMUTATION_TABLE)
                 .withGuidePage(RebarEMCPages.DEVICES);
     }
 

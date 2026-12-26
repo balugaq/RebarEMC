@@ -40,6 +40,7 @@ public final class RebarEMCKeys {
     public static final NamespacedKey RED_MATTER_BLOCK = key("red_matter_block");
     public static final NamespacedKey PHILOSOPHERS_STONE = key("philosophers_stone");
     public static final NamespacedKey TRANSMUTATION_TABLE = key("transmutation_table");
+    public static final NamespacedKey PORTABLE_TRANSMUTATION_TABLE = key("portable_transmutation_table");
 
     public static final NamespacedKey PAGE_PROJECTE = key("projecte");
     public static final NamespacedKey PAGE_PROJECTE_MATERIALS = key("projecte_materials");

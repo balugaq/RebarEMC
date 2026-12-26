@@ -17,6 +17,9 @@ item:
   transmutation_table:
     name: "Transmutation Table"
     lore: "<gray>Right click to open the transmutation table"
+  portable_transmutation_table:
+    name: "Portable Transmutation Table"
+    lore: "<gray>Right click to open the transmutation table"
 
 guide:
   page:

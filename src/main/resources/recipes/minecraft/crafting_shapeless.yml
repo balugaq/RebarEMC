@@ -1,0 +1,13 @@
+rebaremc:dark_matter_from_block:
+  ingredients:
+    - rebaremc:dark_matter_block
+  result:
+    rebaremc:dark_matter: 4
+  category: misc
+
+rebaremc:red_matter_from_block:
+  ingredients:
+    - rebaremc:red_matter_block
+  result:
+    rebaremc:red_matter: 4
+  category: misc

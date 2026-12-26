@@ -1,0 +1,104 @@
+# ProjectE 配方：A（暗物质 / 红物质外层材料）在 PE 原版是永恒燃料，
+# 目前尚未加入燃料链，先用萤石粉占位，等燃料物品补齐后再替换。
+rebaremc:philosophers_stone:
+  pattern:
+    - "RGR"
+    - "GDG"
+    - "RGR"
+  key:
+    R: minecraft:redstone
+    G: minecraft:glowstone_dust
+    D: minecraft:diamond
+  result: rebaremc:philosophers_stone
+  category: equipment
+  group: rebaremc:philosophers_stone
+
+rebaremc:philosophers_stone_alt:
+  pattern:
+    - "GRG"
+    - "RDR"
+    - "GRG"
+  key:
+    R: minecraft:redstone
+    G: minecraft:glowstone_dust
+    D: minecraft:diamond
+  result: rebaremc:philosophers_stone
+  category: equipment
+  group: rebaremc:philosophers_stone
+
+rebaremc:dark_matter:
+  pattern:
+    - "AAA"
+    - "ADA"
+    - "AAA"
+  key:
+    A: minecraft:glowstone_dust
+    D: minecraft:diamond_block
+  result: rebaremc:dark_matter
+  category: misc
+
+rebaremc:red_matter:
+  pattern:
+    - "AAA"
+    - "DDD"
+    - "AAA"
+  key:
+    A: minecraft:glowstone_dust
+    D: rebaremc:dark_matter
+  result: rebaremc:red_matter
+  category: misc
+  group: rebaremc:red_matter
+
+rebaremc:red_matter_alt:
+  pattern:
+    - "ADA"
+    - "ADA"
+    - "ADA"
+  key:
+    A: minecraft:glowstone_dust
+    D: rebaremc:dark_matter
+  result: rebaremc:red_matter
+  category: misc
+  group: rebaremc:red_matter
+
+rebaremc:dark_matter_block:
+  pattern:
+    - "MM"
+    - "MM"
+  key:
+    M: rebaremc:dark_matter
+  result: rebaremc:dark_matter_block
+  category: building
+
+rebaremc:red_matter_block:
+  pattern:
+    - "MM"
+    - "MM"
+  key:
+    M: rebaremc:red_matter
+  result: rebaremc:red_matter_block
+  category: building
+
+rebaremc:transmutation_table:
+  pattern:
+    - "OSO"
+    - "SPS"
+    - "OSO"
+  key:
+    O: minecraft:obsidian
+    S: minecraft:stone
+    P: rebaremc:philosophers_stone
+  result: rebaremc:transmutation_table
+  category: misc
+
+rebaremc:portable_transmutation_table:
+  pattern:
+    - "DSD"
+    - "STS"
+    - "DSD"
+  key:
+    D: rebaremc:dark_matter_block
+    S: minecraft:stone
+    T: rebaremc:transmutation_table
+  result: rebaremc:portable_transmutation_table
+  category: misc
