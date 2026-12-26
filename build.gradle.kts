@@ -106,10 +106,45 @@ bukkit {
     load = BukkitPluginDescription.PluginLoadOrder.STARTUP
 }
 
+// 给所有 fork JVM 的任务统一 UTF-8，避免本地系统默认编码（如 GBK）导致中文日志乱码
+tasks.withType<JavaExec>().configureEach {
+    systemProperty("file.encoding", "UTF-8")
+    systemProperty("sun.stdout.encoding", "UTF-8")
+    systemProperty("sun.stderr.encoding", "UTF-8")
+}
+
+// 外部测试服路径通过 -Pserver.run.dir 或用户级 ~/.gradle/gradle.properties 提供，仓库内只保留相对默认值
+val serverRunDir = providers.gradleProperty("server.run.dir").orElse("run")
+val shadowJarTask = tasks.shadowJar
+
 tasks.runServer {
-    downloadPlugins {
-        github("pylonmc", "rebar", libs.versions.rebar.get(), "rebar-${libs.versions.rebar.get()}.jar")
+    dependsOn(shadowJarTask)
+    val run = file(serverRunDir)
+    runDirectory.set(run)
+
+    // 目标目录已装 Rebar 时跳过自动下载，避免与已有 Rebar 版本并存触发重复插件冲突
+    val hasRebarJar = run.resolve("plugins").listFiles()?.any {
+        it.isFile && it.name.startsWith("rebar") && it.name.endsWith(".jar")
+    } == true
+    if (!hasRebarJar) {
+        downloadPlugins {
+            github("pylonmc", "rebar", libs.versions.rebar.get(), "rebar-${libs.versions.rebar.get()}.jar")
+        }
     }
+
+    doFirst {
+        run.resolve("eula.txt").writeText("eula=true")
+
+        val pl = run.resolve("plugins")
+        pl.mkdirs()
+        copy {
+            from(layout.buildDirectory.dir("libs")) {
+                include("${project.name}-${project.version}.jar")
+            }
+            into(pl)
+        }
+    }
+
     maxHeapSize = "4G"
     minecraftVersion("26.3")
 }

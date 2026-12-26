@@ -166,7 +166,7 @@
 | 快速增量编译 | `gradle compileJava` |
 | 运行单元测试 | `gradle test` |
 | 打 fat jar（含 relocate） | `gradle shadowJar`（`build` 已依赖它） |
-| 启动本地测试服务端（Paper 26.3 + 自动下载 Rebar） | `gradle runServer` |
+| 启动本地测试服务端（Paper 26.3；默认项目内 `run/`，可用 `-Pserver.run.dir=<目录>` 或用户级 `~/.gradle/gradle.properties` 的 `server.run.dir` 指定外部服务端，目标 `plugins` 已有 Rebar 时跳过自动下载，仓库内不写本地绝对路径） | `gradle runServer` |
 | 查看依赖树 | `gradle dependencies` |
 | 清理产物 | `gradle clean` |
 | 产物位置 | `build/libs/RebarEMC-<version>.jar` |
