@@ -7,6 +7,15 @@ item:
   red_matter:
     name: "红物质"
     lore: "<gray>更精炼的等价交换物质"
+  alchemical_coal:
+    name: "炼金煤"
+    lore: "<gray>经贤者之石炼制的燃料"
+  mobius_fuel:
+    name: "莫比乌斯燃料"
+    lore: "<gray>炼金煤二次炼制的高阶燃料"
+  aeternalis_fuel:
+    name: "永恒燃料"
+    lore: "<gray>永燃不灭的终极燃料"
   dark_matter_block:
     name: "暗物质块"
   red_matter_block:

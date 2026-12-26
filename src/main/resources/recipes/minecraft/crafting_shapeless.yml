@@ -1,3 +1,61 @@
+rebaremc:alchemical_coal:
+  ingredients:
+    - rebaremc:philosophers_stone
+    - minecraft:coal
+    - minecraft:coal
+    - minecraft:coal
+    - minecraft:coal
+  result:
+    rebaremc:alchemical_coal: 1
+  category: misc
+
+rebaremc:mobius_fuel:
+  ingredients:
+    - rebaremc:philosophers_stone
+    - rebaremc:alchemical_coal
+    - rebaremc:alchemical_coal
+    - rebaremc:alchemical_coal
+    - rebaremc:alchemical_coal
+  result:
+    rebaremc:mobius_fuel: 1
+  category: misc
+
+rebaremc:aeternalis_fuel:
+  ingredients:
+    - rebaremc:philosophers_stone
+    - rebaremc:mobius_fuel
+    - rebaremc:mobius_fuel
+    - rebaremc:mobius_fuel
+    - rebaremc:mobius_fuel
+  result:
+    rebaremc:aeternalis_fuel: 1
+  category: misc
+
+# 对应 ProjectE 的 recipe/conversions：用贤者之石把高阶燃料降级成 4 个低阶燃料
+rebaremc:alchemical_coal_to_coal:
+  ingredients:
+    - rebaremc:philosophers_stone
+    - rebaremc:alchemical_coal
+  result:
+    minecraft:coal: 4
+  category: misc
+
+rebaremc:mobius_fuel_to_alchemical_coal:
+  ingredients:
+    - rebaremc:philosophers_stone
+    - rebaremc:mobius_fuel
+  result:
+    rebaremc:alchemical_coal: 4
+  category: misc
+
+rebaremc:aeternalis_fuel_to_mobius_fuel:
+  ingredients:
+    - rebaremc:philosophers_stone
+    - rebaremc:aeternalis_fuel
+  result:
+    rebaremc:mobius_fuel: 4
+  category: misc
+
 rebaremc:dark_matter_from_block:
   ingredients:
     - rebaremc:dark_matter_block

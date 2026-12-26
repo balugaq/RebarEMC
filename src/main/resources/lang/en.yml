@@ -7,6 +7,15 @@ item:
   red_matter:
     name: "Red Matter"
     lore: "<gray>Refined matter of equivalent exchange"
+  alchemical_coal:
+    name: "Alchemical Coal"
+    lore: "<gray>Fuel refined with the Philosopher's Stone"
+  mobius_fuel:
+    name: "Möbius Fuel"
+    lore: "<gray>Higher-tier fuel refined from Alchemical Coal"
+  aeternalis_fuel:
+    name: "Aeternalis Fuel"
+    lore: "<gray>The ultimate ever-burning fuel"
   dark_matter_block:
     name: "Dark Matter Block"
   red_matter_block:

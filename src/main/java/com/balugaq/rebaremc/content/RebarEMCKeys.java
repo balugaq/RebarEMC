@@ -36,6 +36,9 @@ public final class RebarEMCKeys {
 
     public static final NamespacedKey DARK_MATTER = key("dark_matter");
     public static final NamespacedKey RED_MATTER = key("red_matter");
+    public static final NamespacedKey ALCHEMICAL_COAL = key("alchemical_coal");
+    public static final NamespacedKey MOBIUS_FUEL = key("mobius_fuel");
+    public static final NamespacedKey AETERNALIS_FUEL = key("aeternalis_fuel");
     public static final NamespacedKey DARK_MATTER_BLOCK = key("dark_matter_block");
     public static final NamespacedKey RED_MATTER_BLOCK = key("red_matter_block");
     public static final NamespacedKey PHILOSOPHERS_STONE = key("philosophers_stone");

@@ -1,5 +1,5 @@
-# ProjectE 配方：A（暗物质 / 红物质外层材料）在 PE 原版是永恒燃料，
-# 目前尚未加入燃料链，先用萤石粉占位，等燃料物品补齐后再替换。
+# ProjectE 配方：A 为永恒燃料（rebaremc:aeternalis_fuel）。
+# 贤者之石配方里的 G 仍是萤石粉（PE 原版即如此）。
 rebaremc:philosophers_stone:
   pattern:
     - "RGR"
@@ -32,7 +32,7 @@ rebaremc:dark_matter:
     - "ADA"
     - "AAA"
   key:
-    A: minecraft:glowstone_dust
+    A: rebaremc:aeternalis_fuel
     D: minecraft:diamond_block
   result: rebaremc:dark_matter
   category: misc
@@ -43,7 +43,7 @@ rebaremc:red_matter:
     - "DDD"
     - "AAA"
   key:
-    A: minecraft:glowstone_dust
+    A: rebaremc:aeternalis_fuel
     D: rebaremc:dark_matter
   result: rebaremc:red_matter
   category: misc
@@ -55,7 +55,7 @@ rebaremc:red_matter_alt:
     - "ADA"
     - "ADA"
   key:
-    A: minecraft:glowstone_dust
+    A: rebaremc:aeternalis_fuel
     D: rebaremc:dark_matter
   result: rebaremc:red_matter
   category: misc

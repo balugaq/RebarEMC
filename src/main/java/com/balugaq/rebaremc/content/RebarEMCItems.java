@@ -54,6 +54,30 @@ public final class RebarEMCItems {
                 .withGuidePage(RebarEMCPages.MATERIALS);
     }
 
+    public static final ItemStack ALCHEMICAL_COAL = ItemStackBuilder.rebar(Material.COAL, RebarEMCKeys.ALCHEMICAL_COAL)
+            .build();
+
+    static {
+        RebarItem.register(RebarItem.class, ALCHEMICAL_COAL)
+                .withGuidePage(RebarEMCPages.MATERIALS);
+    }
+
+    public static final ItemStack MOBIUS_FUEL = ItemStackBuilder.rebar(Material.CHARCOAL, RebarEMCKeys.MOBIUS_FUEL)
+            .build();
+
+    static {
+        RebarItem.register(RebarItem.class, MOBIUS_FUEL)
+                .withGuidePage(RebarEMCPages.MATERIALS);
+    }
+
+    public static final ItemStack AETERNALIS_FUEL = ItemStackBuilder.rebar(Material.BLAZE_POWDER, RebarEMCKeys.AETERNALIS_FUEL)
+            .build();
+
+    static {
+        RebarItem.register(RebarItem.class, AETERNALIS_FUEL)
+                .withGuidePage(RebarEMCPages.MATERIALS);
+    }
+
     public static final ItemStack DARK_MATTER_BLOCK = ItemStackBuilder.rebar(Material.CRYING_OBSIDIAN, RebarEMCKeys.DARK_MATTER_BLOCK)
             .build();
 
