@@ -1,5 +1,29 @@
 addon: "RebarEMC"
 
+item:
+  dark_matter:
+    name: "Dark Matter"
+    lore: "<gray>Basic matter of equivalent exchange"
+  red_matter:
+    name: "Red Matter"
+    lore: "<gray>Refined matter of equivalent exchange"
+  dark_matter_block:
+    name: "Dark Matter Block"
+  red_matter_block:
+    name: "Red Matter Block"
+  philosophers_stone:
+    name: "Philosopher's Stone"
+    lore: "<gray>Alchemical artifact of equivalent exchange"
+  transmutation_table:
+    name: "Transmutation Table"
+    lore: "<gray>Right click to open the transmutation table"
+
+guide:
+  page:
+    projecte: "<white>ProjectE"
+    projecte_materials: "<white>Materials"
+    projecte_devices: "<white>Devices"
+
 message:
   reloaded: "<green>RebarEMC reloaded"
   no-permission: "<red>You do not have permission to use this command"

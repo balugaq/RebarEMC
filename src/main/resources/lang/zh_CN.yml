@@ -1,5 +1,29 @@
 addon: "RebarEMC"
 
+item:
+  dark_matter:
+    name: "暗物质"
+    lore: "<gray>等价交换的基础物质"
+  red_matter:
+    name: "红物质"
+    lore: "<gray>更精炼的等价交换物质"
+  dark_matter_block:
+    name: "暗物质块"
+  red_matter_block:
+    name: "红物质块"
+  philosophers_stone:
+    name: "贤者之石"
+    lore: "<gray>等价交换的炼金造物"
+  transmutation_table:
+    name: "转换桌"
+    lore: "<gray>右键打开转化桌"
+
+guide:
+  page:
+    projecte: "<white>等价交换"
+    projecte_materials: "<white>材料"
+    projecte_devices: "<white>装置"
+
 message:
   reloaded: "<green>RebarEMC 已重载"
   no-permission: "<red>你没有权限使用此命令"

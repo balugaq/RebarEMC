@@ -15,6 +15,7 @@
  */
 package com.balugaq.rebaremc.implementation;
 
+import com.balugaq.rebaremc.content.RebarEMCContent;
 import com.balugaq.rebaremc.core.managers.CommandManager;
 import com.balugaq.rebaremc.core.managers.ConfigManager;
 import com.balugaq.rebaremc.core.managers.EmcGraphManager;
@@ -51,6 +52,9 @@ public class RebarEMCPlugin extends JavaPlugin implements RebarAddon {
         registerWithRebar();
 
         Debug.init(this);
+        Debug.info("Registering ProjectE content");
+        RebarEMCContent.register();
+
         Debug.info("Loading config");
         configManager = new ConfigManager(this);
         configManager.setup();

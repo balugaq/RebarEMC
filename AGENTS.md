@@ -38,6 +38,11 @@
 | `core.display.PacketDisplayHandler` | Netty `ChannelDuplexHandler`，注册在 `packet_handler` 之前的 `rebaremc_display` 位置；任何异常只降级为原包直发 |
 | `core.display.PacketDisplayService` | 按玩家 UUID 维护封包处理器注册/反注册；NMS 反射初始化失败时整体降级（`isAvailable() == false`） |
 | `core.commands.RebarEMCCommands` | ACF 注解命令：`/rebaremc`（别名 `/remc`）、`/remc query [物品ID]`、`/remc transmute`（打开转化桌 GUI）、`/remc burn`（转化主手物品）、`/remc take <物品ID> [数量]`、`/remc balance`、`/remc reload`（权限 `rebaremc.reload`）、`/remc diagnose [unmapped\|skipped]`（权限 `rebaremc.diagnose`） |
+| `content.RebarEMCContent` | 内容注册入口（一次性）：触发 `RebarEMCItems` 静态注册并调用 `RebarEMCPages.initialise()`；`/remc reload` 不重复注册 |
+| `content.RebarEMCKeys` | 内容命名空间键：`rebaremc:*` 物品/方块键与指南页键 |
+| `content.RebarEMCItems` | 仿 Pylon 的 `PylonItems`：`ItemStackBuilder.rebar(...)` 构造模板 → 静态块 `RebarItem.register(...).withBlock(...).withGuidePage(...)` 注册暗物质、红物质、暗物质块、红物质块、贤者之石、转换桌 |
+| `content.RebarEMCPages` | 仿 Pylon 的 `PylonPages`：`SimpleStaticGuidePage` 分组（`projecte` 根分组 → `projecte_materials` / `projecte_devices`），挂到 `RebarGuide.getRootPage()` |
+| `content.blocks.TransmutationTableBlock` | 转换桌方块（RebarBlock + InteractRebarBlockHandler）：右键打开 `TransmutationGui`，取消原版方块/物品交互；潜行手持方块时放行以便叠放 |
 | `utils.Debug` | 日志封装：`info` / `warning` / `severe`（含 `severe(Throwable)`）/ `debug`（用 `info` 实现且受 `debug` 开关控制）；logger 自带插件名前缀，不再手写 prefix |
 | `utils.Messages` | 多语言入口：翻译 key 常量（前缀 `rebaremc.message.`）、`translatable(...)`（RebarArgument + Component.translatable）、`render(locale, ...)`（`GlobalTranslator.render` 立即渲染） |
 | `utils.Materials` | 物品键与物品标签解析：`resolve(String)` 支持 `minecraft:id` / Bukkit 枚举名，`resolveItemTag(String)` 通过 `Bukkit.getTag(Tag.REGISTRY_ITEMS, ...)` 展开物品标签（接受 `#` 前缀） |
@@ -65,10 +70,10 @@
 - **Java 版本**：`java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }`，**不设** `options.release`（invui 2.5.1 要求 JVM 25，设 `release=21` 会触发版本门禁失败）；编译额外加 `-parameters`（ACF Syntax 需要）。`settings.gradle.kts` 启用 foojay resolver 供 CI 自动供给 JDK 25。
 - **plugin.yml**：由 `plugin-yml.bukkit` 在构建期生成（不手写），`name`/`main` 取自 `gradle.properties`，`apiVersion = "1.21"`，`depend = [Rebar]`，`load = STARTUP`；`version` 直接取 `project.version`。
 - **配置**：`src/main/resources/config.yml` → `ConfigManager`；加配置项须同步在 `ConfigManager.loadConfig()` 读进字段。`/remc reload` 调主类 `reload()`。
-- **语言文件**：`src/main/resources/lang/en.yml` 与 `lang/zh_CN.yml`（顶层 `message:` 子树），由 Rebar 的 Translator 自动扫描注册，addon namespace 为 `rebaremc`；默认语言 `zh_CN`（`RebarEMCPlugin.getDefaultLanguage()`）。代码中通过 `Messages.translatable(...)` / `Messages.render(locale, ...)` 取文本。
+- **语言文件**：`src/main/resources/lang/en.yml` 与 `lang/zh_CN.yml`（顶层 `addon:` + `item:` + `guide.page:` + `message:` 子树），由 Rebar 的 Translator 自动扫描注册，addon namespace 为 `rebaremc`；默认语言 `zh_CN`（`RebarEMCPlugin.getDefaultLanguage()`）。Rebar 物品名/描述取 `rebaremc.item.<key>.name` / `.lore`，指南页标题取 `rebaremc.guide.page.<key>`。代码中通过 `Messages.translatable(...)` / `Messages.render(locale, ...)` 取文本。
 - **日志**：`Debug.info/warning/severe` → `plugin.getLogger()`；`Debug.debug(msg)` 复用 `info` 且仅 `config.debug: true` 时输出。
 - **启动顺序**（`RebarEMCPlugin.onEnable()`，新增初始化逻辑按依赖顺序插入，不要打乱）：
-  `instance = this` → `registerWithRebar()` → `Debug.init(this)` → `ConfigManager.setup()` → `EmcGraphManager.setup()` → `TransmutationManager.setup()` → `CommandManager.setup()` → `DisplayManager.setup()`。
+  `instance = this` → `registerWithRebar()` → `Debug.init(this)` → `RebarEMCContent.register()` → `ConfigManager.setup()` → `EmcGraphManager.setup()` → `TransmutationManager.setup()` → `CommandManager.setup()` → `DisplayManager.setup()`。
 - **CI**：
   - `.github/workflows/build.yml`：push/PR 到 `master` 触发，Temurin JDK 25，`chmod +x gradlew`，`./gradlew test` + `./gradlew clean build`，上传测试报告与 `RebarEMC` jar 产物；提交信息以 `[ci skip]` 开头可跳过。
   - `.github/workflows/release.yml`：`gradle.properties` / `build.gradle.kts` 变更或手动触发，从 `gradle.properties` 读 `version=`，无对应 `v<version>` tag 时构建并创建 GitHub Release。
