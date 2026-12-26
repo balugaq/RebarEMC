@@ -148,6 +148,16 @@ public class EmcGraphManager implements IManager, Listener {
         if (!diagnostics.getUnmappedItems().isEmpty()) {
             Debug.debug("Unmapped items (" + diagnostics.getUnmappedItems().size() + "): " + diagnostics.getUnmappedItems());
         }
+        // 组件指纹节点（Rebar 等非原版物品）不走 Material 查询，单独打出来便于核对配方推导结果
+        List<String> componentEntries = new ArrayList<>();
+        for (Map.Entry<ItemStackKey, Long> entry : emcMap.entrySet()) {
+            if (entry.getKey().hasComponents()) {
+                componentEntries.add(entry.getKey().describe() + "=" + entry.getValue());
+            }
+        }
+        if (!componentEntries.isEmpty()) {
+            Debug.debug("Component-keyed EMC entries (" + componentEntries.size() + "): " + componentEntries);
+        }
         if (!diagnostics.getSkippedRecipeDetails().isEmpty()) {
             Debug.debug("Skipped recipes: " + diagnostics.getSkippedRecipeDetails());
         }

@@ -20,6 +20,7 @@ import com.balugaq.rebaremc.core.stack.EmcStack;
 import com.balugaq.rebaremc.core.stack.FakeEmcStack;
 import com.balugaq.rebaremc.core.stack.ItemStackKey;
 import com.balugaq.rebaremc.utils.Debug;
+import io.github.pylonmc.rebar.recipe.RecipeType;
 import org.bukkit.Bukkit;
 import org.bukkit.Keyed;
 import org.bukkit.Material;
@@ -104,6 +105,10 @@ public class CraftingMapper implements IEmcMapper {
         Iterator<Recipe> iterator = Bukkit.recipeIterator();
         while (iterator.hasNext()) {
             Recipe recipe = iterator.next();
+            // Rebar 为配置化配方另注册一份用 base 材质占位的 dummy 配方，按其推导会把 Rebar 物品错算成原版材质
+            if (RecipeType.isDummyRecipe(recipe)) {
+                continue;
+            }
             String failure;
             try {
                 failure = process(recipe, mapper);

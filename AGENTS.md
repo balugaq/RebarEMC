@@ -40,11 +40,11 @@
 | `core.commands.RebarEMCCommands` | ACF 注解命令：`/rebaremc`（别名 `/remc`）、`/remc query [物品ID]`、`/remc transmute`（打开转化桌 GUI）、`/remc burn`（转化主手物品）、`/remc take <物品ID> [数量]`、`/remc balance`、`/remc reload`（权限 `rebaremc.reload`）、`/remc diagnose [unmapped\|skipped]`（权限 `rebaremc.diagnose`） |
 | `content.RebarEMCContent` | 内容注册入口（一次性）：触发 `RebarEMCItems` 静态注册并调用 `RebarEMCPages.initialise()`；`/remc reload` 不重复注册 |
 | `content.RebarEMCKeys` | 内容命名空间键：`rebaremc:*` 物品/方块键与指南页键 |
-| `content.RebarEMCItems` | 仿 Pylon 的 `PylonItems`：`ItemStackBuilder.rebar(...)` 构造模板 → 静态块 `RebarItem.register(...).withBlock(...).withGuidePage(...)` 注册暗物质、红物质、暗物质块、红物质块、贤者之石、转换桌、便携式转换桌 |
+| `content.RebarEMCItems` | 仿 Pylon 的 `PylonItems`：`ItemStackBuilder.rebar(...)` 构造模板 → 静态块 `RebarItem.register(...).withBlock(...).withGuidePage(...)` 注册暗物质、红物质、炼金煤、莫比乌斯燃料、永恒燃料、暗物质块、红物质块、贤者之石、转换桌、便携式转换桌 |
 | `content.RebarEMCPages` | 仿 Pylon 的 `PylonPages`：`SimpleStaticGuidePage` 分组（`projecte` 根分组 → `projecte_materials` / `projecte_devices`），挂到 `RebarGuide.getRootPage()` |
 | `content.blocks.TransmutationTableBlock` | 转换桌方块（RebarBlock + InteractRebarBlockHandler）：右键打开 `TransmutationGui`，取消原版方块/物品交互；潜行手持方块时放行以便叠放 |
 | `content.items.PortableTransmutationTable` | 便携式转换桌（RebarItem + InteractRebarItemHandler）：手持右键直接打开 `TransmutationGui`，不消耗物品 |
-| `resources/recipes/minecraft/*.yml` | ProjectE 内容配方（Rebar 配置化配方系统自动加载，YAML 键带 `rebaremc:` 前缀）：`crafting_shaped.yml` / `crafting_shapeless.yml`；**不要**手写 `Bukkit.addRecipe` |
+| `resources/recipes/minecraft/*.yml` | ProjectE 内容配方（Rebar 配置化配方系统自动加载，YAML 键带 `rebaremc:` 前缀）：`crafting_shaped.yml`（工具/方块/转换桌） / `crafting_shapeless.yml`（燃料链、燃料降级转换、块拆解）；**不要**手写 `Bukkit.addRecipe` |
 | `utils.Debug` | 日志封装：`info` / `warning` / `severe`（含 `severe(Throwable)`）/ `debug`（用 `info` 实现且受 `debug` 开关控制）；logger 自带插件名前缀，不再手写 prefix |
 | `utils.Messages` | 多语言入口：翻译 key 常量（前缀 `rebaremc.message.`）、`translatable(...)`（RebarArgument + Component.translatable）、`render(locale, ...)`（`GlobalTranslator.render` 立即渲染） |
 | `utils.Materials` | 物品键与物品标签解析：`resolve(String)` 支持 `minecraft:id` / Bukkit 枚举名，`resolveItemTag(String)` 通过 `Bukkit.getTag(Tag.REGISTRY_ITEMS, ...)` 展开物品标签（接受 `#` 前缀） |
@@ -56,7 +56,7 @@
 | `core.mappers.IEmcMapper` | 映射器接口：`getName()` / `addMappings(IMappingCollector<EmcStack, Long>)` |
 | `core.mappers.BaselineEmcMapper` | 读取打包资源 `emc/vanilla-baseline.yml`（数据提取自 ProjectE 官方锚点，MIT 声明在资源头部）→ `setValueBefore`；先展开 `tags` 再应用 `items`（显式条目优先），未知物品/标签记入诊断 |
 | `core.mappers.CustomEmcMapper` | config `custom-emc` → `setValueBefore`（最后运行，可覆盖基线）；键支持物品键与 `#物品标签`，解析走 `utils.Materials` |
-| `core.mappers.CraftingMapper` | 扫描 `Bukkit.recipeIterator()`：合成(Shaped/Shapeless)/Cooking(熔炼/高炉/烟熏/营火)/切石/锻造(SmithingTransform) → `addConversion`；多选一候选建 `FakeEmcStack` 取最小；容器回收的 `getCraftingRemainingItem()` 以 -1 计入成本；记录跳过/未支持配方明细 |
+| `core.mappers.CraftingMapper` | 扫描 `Bukkit.recipeIterator()`（跳过 `RecipeType.isDummyRecipe` 的 Rebar 占位配方）：合成(Shaped/Shapeless)/Cooking(熔炼/高炉/烟熏/营火)/切石/锻造(SmithingTransform) → `addConversion`；多选一候选建 `FakeEmcStack` 取最小；容器回收的 `getCraftingRemainingItem()` 以 -1 计入成本；记录跳过/未支持配方明细 |
 | `core.diagnostics.EmcDiagnostics` | 单次映射的诊断快照：物品覆盖率与无 EMC 物品清单、基线锚点统计与未知项、配方 mapped/skipped/unhandled 计数与明细、耗时 |
 
 > 规划中但尚未建类：`api`、`integration` —— 设计见 `docs/architecture/emc-model.md` 与 `docs/architecture/tech-stack.md`。
@@ -122,6 +122,7 @@
 - **当实现/移植 ProjectE 算法时**：以 ProjectE 仓库 `mc1.21.1` 分支源码为准（设计细节见 `docs/architecture/emc-model.md`）：内部 `BigFraction` 分数推导（`commons-math3`），对外截断为 `long`；多配方取最小值；配方缺值/为负、或产物价值 > 材料成本时按反刷规则归零；原子值为不可被推导覆盖的硬锚点。
 - **当写移植文件版权头时**：直接移植/改写 PE 算法（GraphMapper、FractionArithmetic、FractionToLong、Conversion 核心逻辑）→ 用 MIT 头（`Copyright (c) 2020 Sin Tachikawa` + `Ported from ProjectE (https://github.com/sinkillerj/ProjectE), branch mc1.21.1` + `Original file: ...`）；基于 PE 设计但完全自研（Manager、命令、诊断、Rebar 适配）→ 用 GPL v3 头（`Copyright (c) 2026 balugaq`）。**每个源文件只能选一种头，不混用。**模板见 `docs/architecture/tech-stack.md` §5。
 - **当查询 EMC 时**：目前只能走 `EmcGraphManager.getEmc(ItemStack)`；实现图算法后保持该签名，未映射返回 `0`。
+- **当新增 Rebar 配置化配方时**：EMC 推导必须只认 Rebar 的真实配方——`CraftingMapper` 跳过 dummy 占位配方（`RecipeType.isDummyRecipe`，其材料仅用 Rebar 物品的 base 材质），否则 `rebaremc:*` 物品会按原版材质被错算；真实配方 `ExactChoice` 里带组件的代表物品按组件指纹键匹配。Rebar 物品在 EMC 图中的非原版节点可在 debug 日志 `Component-keyed EMC entries` 里核对。
 
 ### 3.7 依赖与构建
 
