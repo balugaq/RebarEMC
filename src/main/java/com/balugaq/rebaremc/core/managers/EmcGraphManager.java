@@ -137,6 +137,25 @@ public class EmcGraphManager implements IManager {
     }
 
     /**
+     * 解析物品在 EMC 图中使用的规范键：带组件指纹精确命中优先；未命中时退回纯 Material 键。
+     * 背包里的实体物品常带无关组件，若只看组件键会漏掉按材质注册的基础值。
+     */
+    public @Nullable ItemStackKey resolveKey(@Nullable ItemStack stack) {
+        ItemStackKey key = ItemStackKey.of(stack);
+        if (key == null) {
+            return null;
+        }
+        if (key.hasComponents() && !emcMap.containsKey(key)) {
+            ItemStackKey plain = ItemStackKey.of(stack.getType());
+            if (emcMap.containsKey(plain)) {
+                Debug.debug("EMC lookup fell back to material key for " + key.describe());
+                return plain;
+            }
+        }
+        return key;
+    }
+
+    /**
      * 查询物品 EMC，未映射返回 0。
      */
     public long getEmc(@Nullable ItemStack stack) {
@@ -144,7 +163,7 @@ public class EmcGraphManager implements IManager {
             return 0L;
         }
         try {
-            ItemStackKey key = ItemStackKey.of(stack);
+            ItemStackKey key = resolveKey(stack);
             if (key == null) {
                 return 0L;
             }

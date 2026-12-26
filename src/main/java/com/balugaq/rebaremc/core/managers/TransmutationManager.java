@@ -156,7 +156,7 @@ public class TransmutationManager implements IManager {
         if (data == null) {
             return false;
         }
-        ItemStackKey key = ItemStackKey.of(prototype);
+        ItemStackKey key = storageKey(prototype);
         return key != null && data.learned.containsKey(key);
     }
 
@@ -208,7 +208,7 @@ public class TransmutationManager implements IManager {
         if (valueEach <= 0L) {
             return new TakeResult(Status.NO_EMC, prototype, requested, 0, 0L, balance);
         }
-        ItemStackKey key = ItemStackKey.of(prototype);
+        ItemStackKey key = storageKey(prototype);
         PlayerData data = dataOf(player.getUniqueId());
         if (isRequireLearned() && (key == null || !data.learned.containsKey(key))) {
             return new TakeResult(Status.NOT_LEARNED, prototype, requested, 0, 0L, balance);
@@ -239,10 +239,23 @@ public class TransmutationManager implements IManager {
         return players.computeIfAbsent(uuid, ignored -> new PlayerData());
     }
 
-    private static void learn(PlayerData data, ItemStack prototype) {
-        ItemStackKey key = ItemStackKey.of(prototype);
+    // 学习条目与 EMC 查询使用同一套规范键，避免组件差异导致“有 EMC 却学不到/取不出”
+    private @Nullable ItemStackKey storageKey(ItemStack prototype) {
+        EmcGraphManager graph = plugin.getEmcGraphManager();
+        if (graph != null) {
+            ItemStackKey key = graph.resolveKey(prototype);
+            if (key != null) {
+                return key;
+            }
+        }
+        return ItemStackKey.of(prototype);
+    }
+
+    private void learn(PlayerData data, ItemStack prototype) {
+        ItemStackKey key = storageKey(prototype);
         if (key != null) {
-            data.learned.putIfAbsent(key, prototype.asOne());
+            ItemStack stored = key.hasComponents() ? prototype.asOne() : new ItemStack(key.getMaterial());
+            data.learned.putIfAbsent(key, stored);
         }
     }
 
