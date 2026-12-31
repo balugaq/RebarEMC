@@ -15,6 +15,7 @@
  */
 package com.balugaq.rebaremc.core.managers;
 
+import com.balugaq.rebaremc.core.display.EmcLore;
 import com.balugaq.rebaremc.core.display.PacketDisplayService;
 import com.balugaq.rebaremc.implementation.RebarEMCPlugin;
 import com.balugaq.rebaremc.utils.Debug;
@@ -23,7 +24,6 @@ import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.ItemLore;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -40,7 +40,6 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * EMC 显示：通过出站封包替换玩家看到的物品副本来追加 EMC Lore，绝不改动服务端的真实物品。
@@ -53,12 +52,6 @@ import java.util.regex.Pattern;
 @SuppressWarnings("unused")
 @NullMarked
 public class DisplayManager implements IManager, Listener {
-    // 行尾零宽字符作为追加行的识别标记：创造模式客户端会把收到的物品（含 Lore）原样回传，
-    // 只有跟着物品走的标记才能在再次装饰时稳定剥离旧行，避免 Lore 无限累积
-    private static final String EMC_MARKER = "\u200B";
-    // 兼容旧版本已追加且不带标记的行
-    private static final Pattern LEGACY_EMC_LORE = Pattern.compile("^(?:EMC|总 EMC|Total EMC):\\s*\\d+$");
-
     private final RebarEMCPlugin plugin;
     private @Nullable PacketDisplayService packets;
 
@@ -110,7 +103,7 @@ public class DisplayManager implements IManager, Listener {
         if (cursor == null || cursor.isEmpty()) {
             return;
         }
-        ItemStack cleaned = stripEmcLore(cursor);
+        ItemStack cleaned = EmcLore.strip(cursor);
         if (cleaned != null) {
             event.setCursor(cleaned);
         }
@@ -138,7 +131,8 @@ public class DisplayManager implements IManager, Listener {
      * @return 追加了 EMC Lore 的副本
      */
     public ItemStack decorate(ItemStack source, @Nullable Player viewer) {
-        ItemStack copy = source.clone();
+        ItemStack cleaned = EmcLore.strip(source);
+        ItemStack copy = cleaned != null ? cleaned : source.clone();
         long emc = emcOf(copy);
         Locale locale = viewer == null ? null : viewer.locale();
         List<Component> lines = new ArrayList<>();
@@ -156,27 +150,34 @@ public class DisplayManager implements IManager, Listener {
     }
 
     /**
-     * 封包路径用：传入的是已经与真实物品分离的副本，直接在副本上追加 Lore。
+     * 封包路径用：先剥离任何来源的 EMC 展示行，再在独立副本上追加本次唯一的一组 EMC 行。
+     * <p>
+     * 每次都以「剥净后的物品」为基准重新计算和追加，所以即使客户端把带展示 Lore 的副本
+     * 原样回传、或旧版本把多行残留写进了真实物品，显示结果也不会继续叠加。
      *
-     * @return 改好的同一副本；无 EMC（或显示关闭）时返回 null 表示不改写
+     * @param view 出站包里的物品（可能仍与真实物品共享底层句柄），本方法不修改它
+     * @return 改好的独立副本；无 EMC、显示关闭且没有残留可剥时返回 null 表示不改写
      */
     public @Nullable ItemStack decorateForDisplay(ItemStack view, @Nullable Player viewer) {
         if (!isEnabled()) {
             return null;
         }
-        long emc = emcOf(view);
+        ItemStack stripped = EmcLore.strip(view);
+        ItemStack copy = stripped != null ? stripped : view.clone();
+        long emc = emcOf(copy);
         if (emc <= 0) {
-            return null;
+            // 无 EMC 时不追加新行，但若剥离了旧展示行仍返回干净副本，让客户端上的残留消失
+            return stripped;
         }
         Locale locale = viewer == null ? null : viewer.locale();
         List<Component> lines = new ArrayList<>();
         lines.add(loreLine(Messages.render(locale, Messages.KEY_EMC_VALUE, "value", emc)));
-        int amount = view.getAmount();
+        int amount = copy.getAmount();
         if (amount > 1) {
             lines.add(loreLine(Messages.render(locale, Messages.KEY_EMC_TOTAL, "total", emc * amount)));
         }
-        appendLore(view, lines);
-        return view;
+        appendLore(copy, lines);
+        return copy;
     }
 
     private long emcOf(ItemStack stack) {
@@ -188,50 +189,14 @@ public class DisplayManager implements IManager, Listener {
     private static Component loreLine(Component line) {
         return Component.textOfChildren(
                 line.decoration(TextDecoration.ITALIC, false),
-                Component.text(EMC_MARKER)
+                Component.text(EmcLore.MARKER)
         ).decoration(TextDecoration.ITALIC, false);
     }
 
     private static void appendLore(ItemStack target, List<Component> newLines) {
         ItemLore lore = target.getData(DataComponentTypes.LORE);
-        List<Component> lines = baseLore(lore);
+        List<Component> lines = EmcLore.baseLore(lore);
         lines.addAll(newLines);
         target.setData(DataComponentTypes.LORE, ItemLore.lore(lines));
-    }
-
-    static List<Component> baseLore(@Nullable ItemLore lore) {
-        List<Component> lines = new ArrayList<>();
-        if (lore == null) {
-            return lines;
-        }
-        for (Component line : lore.lines()) {
-            if (!isEmcLoreLine(line)) {
-                lines.add(line);
-            }
-        }
-        return lines;
-    }
-
-    static boolean isEmcLoreLine(Component line) {
-        String plain = PlainTextComponentSerializer.plainText().serialize(line);
-        return plain.endsWith(EMC_MARKER) || LEGACY_EMC_LORE.matcher(plain.trim()).matches();
-    }
-
-    private static @Nullable ItemStack stripEmcLore(ItemStack source) {
-        ItemLore lore = source.getData(DataComponentTypes.LORE);
-        if (lore == null) {
-            return null;
-        }
-        List<Component> base = baseLore(lore);
-        if (base.size() == lore.lines().size()) {
-            return null;
-        }
-        ItemStack copy = source.clone();
-        if (base.isEmpty()) {
-            copy.unsetData(DataComponentTypes.LORE);
-        } else {
-            copy.setData(DataComponentTypes.LORE, ItemLore.lore(base));
-        }
-        return copy;
     }
 }

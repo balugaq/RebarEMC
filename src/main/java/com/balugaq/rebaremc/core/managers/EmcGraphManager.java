@@ -27,14 +27,12 @@ import com.balugaq.rebaremc.core.mappers.CustomEmcMapper;
 import com.balugaq.rebaremc.core.mappers.IEmcMapper;
 import com.balugaq.rebaremc.core.stack.EmcStack;
 import com.balugaq.rebaremc.core.stack.ItemStackKey;
+import com.balugaq.rebaremc.core.stack.VanillaItemEmc;
 import com.balugaq.rebaremc.implementation.RebarEMCPlugin;
 import com.balugaq.rebaremc.utils.Debug;
 import io.github.pylonmc.rebar.event.RebarConfigurableRecipesLoadedEvent;
-import io.github.pylonmc.rebar.item.RebarItem;
-import io.papermc.paper.datacomponent.DataComponentTypes;
 import org.apache.commons.math3.fraction.BigFraction;
 import org.bukkit.Bukkit;
-import org.bukkit.NamespacedKey;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
@@ -56,8 +54,6 @@ import java.util.Map;
  */
 @NullMarked
 public class EmcGraphManager implements IManager, Listener {
-    private static final String PLUGIN_NAMESPACE = "rebaremc";
-
     private final RebarEMCPlugin plugin;
     private final BaselineEmcMapper baselineMapper;
     private final CraftingMapper craftingMapper = new CraftingMapper();
@@ -167,9 +163,9 @@ public class EmcGraphManager implements IManager, Listener {
     }
 
     /**
-     * 解析物品在 EMC 图中使用的规范键：带组件指纹精确命中优先；纯原版物品未命中时退回纯 Material 键
-     * （背包里的原版物品常带 Lore 等渲染组件，只看指纹会漏掉按材质注册的基础值）。
-     * Rebar 物品与其它插件写入自定义数据的物品不是原版物品，不参与材质回退。
+     * 解析物品在 EMC 图中使用的规范键：带组件时只有纯原版物品（仅耐久 / 附魔覆盖，外加可忽略的
+     * EMC 展示 Lore）才退回纯 Material 键；自定义名称、Lore、属性、自定义数据等其它组件一律按
+     * 组件指纹键处理，不会套用材质的原版 EMC。
      */
     public @Nullable ItemStackKey resolveKey(@Nullable ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
@@ -179,7 +175,7 @@ public class EmcGraphManager implements IManager, Listener {
         if (key == null) {
             return null;
         }
-        if (key.hasComponents() && !emcMap.containsKey(key) && isVanillaItem(stack)) {
+        if (key.hasComponents() && VanillaItemEmc.isPureVanilla(stack)) {
             ItemStackKey plain = ItemStackKey.of(stack.getType());
             if (emcMap.containsKey(plain)) {
                 Debug.debug("EMC lookup fell back to material key for " + key.describe());
@@ -189,36 +185,31 @@ public class EmcGraphManager implements IManager, Listener {
         return key;
     }
 
-    // 复用原版材质的自定义物品（如用 BOOK 材质的 RebarGuide）不能套用该材质的原版 EMC
-    private static boolean isVanillaItem(ItemStack stack) {
-        if (RebarItem.isRebarItem(stack)) {
-            return false;
-        }
-        for (NamespacedKey key : stack.getPersistentDataContainer().getKeys()) {
-            if (!PLUGIN_NAMESPACE.equals(key.getNamespace())) {
-                return false;
-            }
-        }
-        if (stack.isDataOverridden(DataComponentTypes.CUSTOM_MODEL_DATA)) {
-            return false;
-        }
-        return true;
-    }
-
     /**
      * 查询物品 EMC，未映射返回 0。
+     * <p>
+     * 纯原版物品（仅耐久 / 附魔覆盖）按材质基值叠加 ProjectE 口径的耐久与附魔修正；
+     * 其它带组件的物品不参与材质回退，只有图中显式映射了该组件指纹（如 Rebar 自定义物品）才有值。
      */
     public long getEmc(@Nullable ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return 0L;
         }
         try {
-            ItemStackKey key = resolveKey(stack);
+            ItemStackKey key = ItemStackKey.of(stack);
             if (key == null) {
                 return 0L;
             }
-            Long value = emcMap.get(key);
-            return value == null ? 0L : value;
+            if (!key.hasComponents()) {
+                Long value = emcMap.get(key);
+                return value == null ? 0L : value;
+            }
+            if (VanillaItemEmc.isPureVanilla(stack)) {
+                Long base = emcMap.get(ItemStackKey.of(stack.getType()));
+                return base == null ? 0L : VanillaItemEmc.calculate(stack, base);
+            }
+            Long exact = emcMap.get(key);
+            return exact == null ? 0L : exact;
         } catch (Exception e) {
             Debug.debug("Failed to resolve EMC for " + stack + ": " + e);
             return 0L;

@@ -27,16 +27,17 @@
 | --- | --- |
 | `com.balugaq.rebaremc.implementation.RebarEMCPlugin` | 主类：`onEnable()` 初始化各 Manager（先 `registerWithRebar()`）、`reload()` = `onDisable()+onEnable()`、`onDisable()` 逆序 `shutdown()`、`getDefaultLanguage()` 返回 `zh_CN` |
 | `com.balugaq.rebaremc.core.managers.IManager` | Manager 生命周期契约：`setup()` / `shutdown()` |
-| `core.managers.EmcGraphManager` | 持有 EMC 图并提供 `getEmc(ItemStack): long` / `hasEmc` / `getEmcMap` / `getDiagnostics`；`map()` 跑完整流水线：`SimpleGraphMapper(HiddenBigFractionArithmetic)` + `LongToBigFractionCollector` + `BigFractionToLongGenerator`，依次跑启用的 mapper（Baseline → Crafting → CustomEMC），结果只保留 `ItemStackKey` 且值 >0，并生成诊断快照 `EmcDiagnostics` |
+| `core.managers.EmcGraphManager` | 持有 EMC 图并提供 `getEmc(ItemStack): long` / `hasEmc` / `getEmcMap` / `getDiagnostics`；`map()` 跑完整流水线：`SimpleGraphMapper(HiddenBigFractionArithmetic)` + `LongToBigFractionCollector` + `BigFractionToLongGenerator`，依次跑启用的 mapper（Baseline → Crafting → CustomEMC），结果只保留 `ItemStackKey` 且值 >0，并生成诊断快照 `EmcDiagnostics`；`getEmc` 只对纯原版物品回退材质基值并按 `VanillaItemEmc` 修正耐久/附魔，其它带组件物品只认显式组件指纹条目 |
 | `core.managers.ConfigManager` | 加载 `config.yml` 到字段（`debug`、`enableDisplay`、`enableBaselineMapper`、`enableCraftingMapper`、`enableCustomEmcMapper`、`enableTransmutation`、`transmutationMaxEmc`、`transmutationRequireLearned`、`customEmc`）；`loadConfig()` 独立读配置，`reload()` = `reloadConfig()+loadConfig()` |
 | `core.managers.CommandManager` | ACF `PaperCommandManager` 注册/反注册（`shutdown()` 调 `unregisterCommands()` 防 reload 残留重复命令） |
-| `core.managers.DisplayManager` | EMC 显示：监听玩家加入/退出，经 `PacketDisplayService` 为每个连接挂出站封包处理器，在物品副本上追加 EMC Lore（不改真实物品）；`decorate` 返回带 Lore 副本，`decorateForDisplay` 供封包路径使用（无 EMC 返回 null） |
+| `core.managers.DisplayManager` | EMC 显示：监听玩家加入/退出，经 `PacketDisplayService` 为每个连接挂出站封包处理器；`decorate` 返回带 Lore 副本，`decorateForDisplay` 供封包路径使用（先剥旧展示行、在独立副本上追加唯一一组行，无 EMC 且无残留返回 null）；监听 `InventoryCreativeEvent` 剥掉创造模式回传副本的 EMC 行 |
 | `core.managers.TransmutationManager` | 玩家转化状态（每人已存储 EMC + 已学习物品原型），数据落盘 `data/transmutation.yml`；`burnHeld(Player)` 把主手整组转为 EMC 并学习，`take(Player, ItemStack, int)` 扣 EMC 取物；上限 `transmutation.max-emc`、`require-learned` 控制取出是否需先学习；启动时探测 invui 类可见性（不可见只告警，CLI 功能不受影响） |
 | `core.gui.TransmutationGui` | invui 分页转化桌界面：余额、转化手持物品按钮、说明按钮、已学习物品列表（左键 1 / 右键 16 / Shift+左键一组）；invui 由 Rebar 运行时库加载器提供，**不 shade、不打进 jar** |
 | `core.gui.TransmutationFeedback` | 转化/取出的本地化反馈（actionbar 成功提示、聊天栏失败提示），GUI 与命令共用 |
 | `core.display.NmsBridge` | 反射桥接 Paper 26.3（Mojang 映射运行时）内部类：定位玩家 Channel；重写出战包（ContainerSetContent/Slot、SetCursorItem、SetPlayerInventory、SetEquipment、Bundle、SetEntityData）里的物品为带 Lore 的新 NMS 副本 |
 | `core.display.PacketDisplayHandler` | Netty `ChannelDuplexHandler`，注册在 `packet_handler` 之前的 `rebaremc_display` 位置；任何异常只降级为原包直发 |
 | `core.display.PacketDisplayService` | 按玩家 UUID 维护封包处理器注册/反注册；NMS 反射初始化失败时整体降级（`isAvailable() == false`） |
+| `core.display.EmcLore` | 展示 Lore 识别与剥离：`isEmcLoreLine`（零宽标记行内任一位置 / 中英文旧格式 / `rebaremc.message.emc.*` 翻译组件）、`baseLines`、`isOnlyDisplayLines`、`strip` |
 | `core.commands.RebarEMCCommands` | ACF 注解命令：`/rebaremc`（别名 `/remc`）、`/remc query [物品ID]`、`/remc transmute`（打开转化桌 GUI）、`/remc burn`（转化主手物品）、`/remc take <物品ID> [数量]`、`/remc balance`、`/remc reload`（权限 `rebaremc.reload`）、`/remc diagnose [unmapped\|skipped]`（权限 `rebaremc.diagnose`） |
 | `content.RebarEMCContent` | 内容注册入口（一次性）：触发 `RebarEMCItems` 静态注册并调用 `RebarEMCPages.initialise()`；`/remc reload` 不重复注册 |
 | `content.RebarEMCKeys` | 内容命名空间键：`rebaremc:*` 物品/方块键与指南页键 |
@@ -50,6 +51,7 @@
 | `utils.Materials` | 物品键与物品标签解析：`resolve(String)` 支持 `minecraft:id` / Bukkit 枚举名，`resolveItemTag(String)` 通过 `Bukkit.getTag(Tag.REGISTRY_ITEMS, ...)` 展开物品标签（接受 `#` 前缀） |
 
 | `core.stack.EmcStack` / `ItemStackKey` / `FakeEmcStack` | EMC 图节点：`ItemStackKey`=Material+数据组件指纹（无组件按 Material 缓存，数量归一为 1）；`FakeEmcStack`=配方多选一候选集合的虚拟节点 |
+| `core.stack.VanillaItemEmc` | 纯原版判定与耐久/附魔修正：组件覆盖只允许 `DAMAGE` / `ENCHANTMENTS` / `STORED_ENCHANTMENTS`（仅 EMC 展示行构成的 Lore 忽略；组件表取自 `Registry.DATA_COMPONENT_TYPE` 含 `custom_data`），其它任何组件覆盖（名称、Lore、PDC、属性、模型等）都无 EMC；`calculate` 对齐 PE `DamageProcessor`（先按剩余耐久缩放）→ `EnchantmentProcessor`（+ `5000/权重*等级`），溢出按无 EMC |
 | `core.arithmetic.*` | 移植自 ProjectE（MIT 头）：`IValueArithmetic`、`FullBigFractionArithmetic`、`HiddenBigFractionArithmetic`（[0,1) 保留分数，>=1 截断） |
 | `core.collector.*` | 移植自 ProjectE（MIT 头）：`IMappingCollector`、`AbstractMappingCollector`、`MappingCollector`（Conversion 边存储）、`SimpleGraphMapper`（迭代松弛+取最小值+反刷归零）、`LongToBigFractionCollector` |
 | `core.generator.BigFractionToLongGenerator` | 移植自 ProjectE（MIT 头）：对内 BigFraction → 对外 long（向零截断，丢弃 ≤0/溢出） |
@@ -115,13 +117,14 @@
 
 - **当需要改物品显示时**：只通过 `DisplayManager.decorate(source, viewer)` 生成 `clone()` 副本并在副本上用 DataComponent（`DataComponentTypes.LORE` + `ItemLore.lore(...)`）追加内容；**绝不修改玩家背包/容器里的真实物品**。
 - **当需要接入发包层时**：阶段 7 通过出战包拦截替换副本（参考 Rebar 的 Netty handler 思路），`DisplayManager` 与具体发包实现保持解耦。
-- **当追加 EMC Lore 时**：必须先经 `baseLore(...)` 剥离已有 EMC 行再追加（保证幂等），并保留行尾隐形标记 `EMC_MARKER`（零宽空格）作为识别依据；同时监听 `InventoryCreativeEvent` 把创造模式客户端回传的展示副本里的 EMC 行剥掉，否则会经客户端回传无限累积。
+- **当追加 EMC Lore 时**：必须经 `EmcLore.strip` / `EmcLore.baseLore` 剥净已有 EMC 行再在独立副本上追加（保证幂等），行尾保留零宽标记 `EmcLore.MARKER`；`decorateForDisplay` 每次都以剥净后的物品为基准重算 EMC 并只追加一组行，避免创造模式回传/历史残留越叠越多；同时监听 `InventoryCreativeEvent` 把客户端回传副本里的 EMC 行剥掉。
 
 ### 3.6 EMC 图算法与 ProjectE 移植
 
 - **当实现/移植 ProjectE 算法时**：以 ProjectE 仓库 `mc1.21.1` 分支源码为准（设计细节见 `docs/architecture/emc-model.md`）：内部 `BigFraction` 分数推导（`commons-math3`），对外截断为 `long`；多配方取最小值；配方缺值/为负、或产物价值 > 材料成本时按反刷规则归零；原子值为不可被推导覆盖的硬锚点。
 - **当写移植文件版权头时**：直接移植/改写 PE 算法（GraphMapper、FractionArithmetic、FractionToLong、Conversion 核心逻辑）→ 用 MIT 头（`Copyright (c) 2020 Sin Tachikawa` + `Ported from ProjectE (https://github.com/sinkillerj/ProjectE), branch mc1.21.1` + `Original file: ...`）；基于 PE 设计但完全自研（Manager、命令、诊断、Rebar 适配）→ 用 GPL v3 头（`Copyright (c) 2026 balugaq`）。**每个源文件只能选一种头，不混用。**模板见 `docs/architecture/tech-stack.md` §5。
 - **当查询 EMC 时**：目前只能走 `EmcGraphManager.getEmc(ItemStack)`；实现图算法后保持该签名，未映射返回 `0`。
+- **当判断物品能否有 EMC 时**：只有纯原版物品（组件覆盖仅限 `DAMAGE` / `ENCHANTMENTS` / `STORED_ENCHANTMENTS`，外加可忽略的 EMC 展示 Lore）才允许回退材质的原版基值；自定义名称、玩家 Lore、PDC、自定义模型数据、属性修饰等任何其它组件覆盖一律无 EMC（`VanillaItemEmc.isPureVanilla`）。耐久与附魔价值按 PE 口径（`DamageProcessor` 先缩放、`EnchantmentProcessor` 再累加 `5000/weight*level`）折算，不要绕过 `VanillaItemEmc` 直接返回材质基值。
 - **当新增 Rebar 配置化配方时**：EMC 推导必须只认 Rebar 的真实配方——`CraftingMapper` 跳过 dummy 占位配方（`RecipeType.isDummyRecipe`，其材料仅用 Rebar 物品的 base 材质），否则 `rebaremc:*` 物品会按原版材质被错算；真实配方 `ExactChoice` 里带组件的代表物品按组件指纹键匹配。Rebar 物品在 EMC 图中的非原版节点可在 debug 日志 `Component-keyed EMC entries` 里核对。
 
 ### 3.7 依赖与构建
@@ -230,10 +233,10 @@
 | --- | --- |
 | `setup()` / `shutdown()` | 创建/销毁 `PacketDisplayService`，注册/反注册 `PlayerJoinEvent`/`PlayerQuitEvent`/`InventoryCreativeEvent` 监听；玩家加入时挂 handler 并 `updateInventory()` 补发一次包 |
 | `isEnabled()` | 读 `ConfigManager.isEnableDisplay()` |
-| `decorate(ItemStack source, @Nullable Player viewer)` | `clone()` 副本并在副本上追加 EMC Lore（无 EMC 显示「无 EMC 值」）；原物品不受影响 |
-| `decorateForDisplay(ItemStack view, @Nullable Player viewer)` | 封包路径用：直接改传入副本并返回；无 EMC 或显示关闭返回 null |
-| `baseLore(ItemLore)` / `isEmcLoreLine(Component)` | （包内可见，供单测）剥离 EMC 追加行：命中行尾 `EMC_MARKER` 或旧版纯文本 `EMC/总 EMC/Total EMC: <n>` |
-| `onCreativeSlot(InventoryCreativeEvent)` | 落库前剥离回传副本里的 EMC 行（`event.setCursor`），避免创造模式把展示 Lore 写回真实物品并无限累积 |
+| `decorate(ItemStack source, @Nullable Player viewer)` | 剥掉旧展示行后在独立副本上追加 EMC Lore（无 EMC 显示「无 EMC 值」）；原物品不受影响 |
+| `decorateForDisplay(ItemStack view, @Nullable Player viewer)` | 封包路径用：先 `EmcLore.strip` 再 `clone` 成独立副本，以剥净后的物品重算 EMC 并只追加一组行；无 EMC 且无残留返回 null，有残留则返回剥离后的副本 |
+| `onCreativeSlot(InventoryCreativeEvent)` | 落库前经 `EmcLore.strip(event.getCursor())` 剥离回传副本里的 EMC 行，避免创造模式把展示 Lore 写回真实物品 |
+| `EmcLore`（`core.display`） | 展示行识别：`MARKER` 零宽标记任意位置、`EMC/总 EMC/Total EMC: <n>`（含千分位）、`rebaremc.message.emc.*` 翻译组件；`baseLore` / `baseLines` / `isOnlyDisplayLore` / `isOnlyDisplayLines` / `strip` |
 
 ### 8.5 `Messages`（`com.balugaq.rebaremc.utils`）
 

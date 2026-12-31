@@ -347,7 +347,8 @@ final class NmsBridge {
     }
 
     /**
-     * 出站物品是服务端真实物品的引用，这里先转成 Bukkit 副本再交给装饰器，最后生成新的 NMS 副本回填，绝不改原物品。
+     * 出站物品可能是服务端真实物品的引用：先转成 Bukkit 侧独立副本（再 clone 一次，防 asBukkitCopy
+     * 返回镜像/共享句柄时装饰写回真实物品），交给装饰器，最后生成新的 NMS 副本回填，绝不改原物品。
      */
     private @Nullable Object decorateItem(Object nmsStack, Function<ItemStack, @Nullable ItemStack> decorator) {
         try {
@@ -355,7 +356,7 @@ final class NmsBridge {
             if (!(bukkitCopy instanceof ItemStack stack) || stack.isEmpty()) {
                 return null;
             }
-            ItemStack decorated = decorator.apply(stack);
+            ItemStack decorated = decorator.apply(stack.clone());
             if (decorated == null) {
                 return null;
             }

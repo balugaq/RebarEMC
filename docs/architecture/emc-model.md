@@ -139,10 +139,17 @@ PE 的安全不是单点配置，而是三道机制叠加：
 - ❌ `pregenerated_emc.json` 缓存（纯性能，第二版）
 - ❌ `TagMapper` 标签修正（需要标签 EMC 语义，第二版）
 - ❌ `DumpToFileCollector` 调试导出（可选命令输出替代）
-- ❌ `components/*` 数据组件处理器（NBT/附魔/药水等，第二版按需）
+- ❌ `components/*` 数据组件处理器全套（NBT/药水等，第二版按需）；仅耐久与附魔按 PE `DamageProcessor` / `EnchantmentProcessor` 已落地
 - ❌ `customConversions/*` 数据包 JSON（第二版，先做 config）
 - ❌ 对外 API（阶段 8）
 - ✅ 内置原子基线（对齐 PE 官方值）+ config 覆盖 + 原版/Rebar 配方映射 + 迭代推导 + 反刷 + 诊断输出
+- ✅ 纯原版判定（仅耐久/附魔/展示 Lore 可豁免）+ 耐久/附魔价值修正
+
+### 9.1 纯原版与耐久/附魔折算（落地）
+
+- **准入**：`VanillaItemEmc.isPureVanilla` 枚举物品实际覆盖的数据组件（`Registry.DATA_COMPONENT_TYPE`，含 `custom_data`）；除 `damage`、`enchantments`、`stored_enchantments` 外有任何覆盖（自定义名称、玩家 Lore、PDC、属性修饰、模型数据等）即不是纯原版，`getEmc` 不回落材质基值、返回 0（图里显式组件指纹条目除外，如 Rebar 自定义物品）。
+- **展示 Lore 豁免**：仅由 EMC 展示行组成的 Lore（`EmcLore.isOnlyDisplayLore`）视为插件残留，忽略该 `lore` 覆盖。
+- **算法**（先在 `getEmc` 取材质基值，再 `calculate`）：耐久按 PE `DamageProcessor`：`remaining = maxDamage - damage`，`0 → 0`、`1 → base/maxDamage`、`>1 → base*remaining/maxDamage`；附魔按 PE `EnchantmentProcessor`：每级 `+5000/weight`（`Enchantment#getWeight()`，附魔书读 `stored_enchantments`）；溢出/`ArithmeticException` → 0。
 
 ## 10. 数据体系（阶段 6 落地）
 
@@ -193,10 +200,12 @@ custom-emc:
 
 ### 11.2 EMC Lore 显示（发包替换）
 
-- **不改真实物品**：玩家进出 `PlayerJoinEvent`/`PlayerQuitEvent` 时挂载/移除 Netty 出站处理器（`rebaremc_display`，位于 `packet_handler` 之前）。出站包里的 NMS `ItemStack` 先经 `CraftItemStack.asBukkitCopy` 转成 Bukkit 副本，在副本上追加 `rebaremc.message.emc.value` 的行（按玩家 `locale()` 渲染），再经 `asNMSCopy` 生成新 NMS 副本通过公开构造器重建包；真背包物品从未被读写。
+- **不改真实物品**：玩家进出 `PlayerJoinEvent`/`PlayerQuitEvent` 时挂载/移除 Netty 出站处理器（`rebaremc_display`，位于 `packet_handler` 之前）。出站包里的 NMS `ItemStack` 先经 `CraftItemStack.asBukkitCopy` + `clone` 转成 Bukkit 独立副本，剥掉旧 EMC 展示行后按玩家 `locale()` 渲染 `rebaremc.message.emc.value`（数量 >1 追加 `emc.total`）并只追加一组带零宽标记的行，再经 `asNMSCopy` 生成新 NMS 副本通过公开构造器重建包；真背包物品从未被读写。
+- **防叠加**：`EmcLore` 识别零宽标记（任意位置）、旧版中英文文本行（含千分位）和 `rebaremc.message.emc.*` 翻译组件；`decorateForDisplay` 每次先剥净再追加，因此即便客户端把展示副本原样回传、或历史残留写进了真实物品，显示结果也稳定为一组行。`InventoryCreativeEvent`（MONITOR）在落库前剥离客户端回传的 EMC 行。
+- **Lore 价值**：显示的是 `getEmc` 的结果，因此附魔/耐久修正后的价值与堆叠总量都会实时反映。
 - **覆盖的包**（Paper 26.3 / Mojang 映射反射，不编译期依赖 NMS）：`ClientboundContainerSetContentPacket`、`ClientboundContainerSetSlotPacket`、`ClientboundSetCursorItemPacket`、`ClientboundSetPlayerInventoryPacket`、`ClientboundSetEquipmentPacket`（含 `Pair<EquipmentSlot, ItemStack>`）、`ClientboundBundlePacket`（递归子包）、`ClientboundSetEntityDataPacket`（实体元数据里的 `ItemStack` DataValue）。
 - **降级**：NMS 反射桥接初始化失败只告警并关闭发包显示（插件其它功能不受影响）；单个包重写异常一律原包直发，玩家不掉线。
-- **已知未覆盖（后续要补）**：村民交易报价/配方书展示包；客户端点击包（`ServerboundContainerClickPacket`）的哈希校正（服务端会按需自动回发槽位，不致命但可能有闪烁/重同步）；组件级 EMC 区分（当前 `ItemStackKey` 已按组件指纹查值，但 Lore 追加不区分附魔等变体）。
+- **已知未覆盖（后续要补）**：村民交易报价/配方书展示包；客户端点击包（`ServerboundContainerClickPacket`）的哈希校正（服务端会按需自动回发槽位，不致命但可能有闪烁/重同步）。
 
 ### 11.3 转化交互（阶段 7.3 落地）
 
