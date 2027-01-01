@@ -9,7 +9,7 @@ acf = "0.5.1-SNAPSHOT"
 shadow = "9.6.1"
 plugin-yml = "0.6.0"
 run-paper = "3.2.0"
-netty = "4.2.16.Final"
+netty = "4.2.22.Final"
 
 [libraries]
 paper-api = { group = "io.papermc.paper", name = "paper-api", version.ref = "paper" }
